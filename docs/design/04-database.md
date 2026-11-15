@@ -51,20 +51,109 @@ erDiagram
   FARES ||--o{ PAYMENTS : "settled by"
   PAYMENTS ||--o{ PAYMENT_ATTEMPTS : "tries"
 
-  USERS { uuid id PK; text email UK; text phone UK; text password_hash; text[] roles; text status }
-  RIDERS { uuid user_id PK,FK; numeric rating; jsonb preferences }
-  DRIVERS { uuid user_id PK,FK; text status; text availability; text city_code; numeric rating }
-  VEHICLES { uuid id PK; uuid driver_id FK; text plate UK; smallint seats; bool is_active }
-  RIDES { uuid id PK; uuid rider_id; uuid trip_id FK; text product; text status; geography pickup; geography dropoff; uuid quote_id FK }
-  TRIPS { uuid id PK; uuid driver_id FK; uuid vehicle_id FK; text mode; text status; smallint capacity; int version }
-  TRIP_STOPS { uuid id PK; uuid trip_id FK; uuid ride_id FK; text kind; smallint seq; text status; geography location }
-  TRIP_SEGMENTS { uuid id PK; uuid trip_id FK; smallint seq; int distance_m; int duration_s; uuid[] onboard_ride_ids }
-  RIDE_MATCHES { uuid id PK; text status; timestamptz expires_at; jsonb plan }
-  RIDE_MATCH_PARTICIPANTS { uuid match_id PK,FK; uuid ride_id PK,FK; text response; bigint savings_minor }
-  FARE_QUOTES { uuid id PK; uuid rider_id; uuid rate_card_id FK; bigint solo_minor; bigint pool_minor; timestamptz expires_at }
-  FARES { uuid id PK; uuid ride_id FK,UK; bigint total_minor; text algorithm; text status }
-  FARE_BREAKDOWNS { uuid id PK; uuid fare_id FK; text item_type; bigint amount_minor }
-  PAYMENTS { uuid id PK; uuid fare_id FK; text status; bigint amount_minor; text idempotency_key UK }
+  USERS {
+    uuid id PK
+    text email UK
+    text phone UK
+    text password_hash
+    text_array roles
+    text status
+  }
+  RIDERS {
+    uuid user_id PK, FK
+    numeric rating
+    jsonb preferences
+  }
+  DRIVERS {
+    uuid user_id PK, FK
+    text status
+    text availability
+    text city_code
+    numeric rating
+  }
+  VEHICLES {
+    uuid id PK
+    uuid driver_id FK
+    text plate UK
+    smallint seats
+    bool is_active
+  }
+  RIDES {
+    uuid id PK
+    uuid rider_id
+    uuid trip_id FK
+    text product
+    text status
+    geography pickup
+    geography dropoff
+    uuid quote_id FK
+  }
+  TRIPS {
+    uuid id PK
+    uuid driver_id FK
+    uuid vehicle_id FK
+    text mode
+    text status
+    smallint capacity
+    int version
+  }
+  TRIP_STOPS {
+    uuid id PK
+    uuid trip_id FK
+    uuid ride_id FK
+    text kind
+    smallint seq
+    text status
+    geography location
+  }
+  TRIP_SEGMENTS {
+    uuid id PK
+    uuid trip_id FK
+    smallint seq
+    int distance_m
+    int duration_s
+    uuid_array onboard_ride_ids
+  }
+  RIDE_MATCHES {
+    uuid id PK
+    text status
+    timestamptz expires_at
+    jsonb plan
+  }
+  RIDE_MATCH_PARTICIPANTS {
+    uuid match_id PK, FK
+    uuid ride_id PK, FK
+    text response
+    bigint savings_minor
+  }
+  FARE_QUOTES {
+    uuid id PK
+    uuid rider_id
+    uuid rate_card_id FK
+    bigint solo_minor
+    bigint pool_minor
+    timestamptz expires_at
+  }
+  FARES {
+    uuid id PK
+    uuid ride_id FK, UK
+    bigint total_minor
+    text algorithm
+    text status
+  }
+  FARE_BREAKDOWNS {
+    uuid id PK
+    uuid fare_id FK
+    text item_type
+    bigint amount_minor
+  }
+  PAYMENTS {
+    uuid id PK
+    uuid fare_id FK
+    text status
+    bigint amount_minor
+    text idempotency_key UK
+  }
 ```
 
 ---
