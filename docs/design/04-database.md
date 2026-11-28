@@ -2,7 +2,7 @@
 
 > Covers prompt section 6. The prompt's table list is kept, with two renames that
 > follow the Ride/Trip split from doc 02:
-> `shared_rides` → **`trips`** (a shared ride *is* a trip with `mode = 'POOL'`; a view
+> `shared_rides` → **`trips`** (a shared ride *is* a trip with `mode = 'POOL_RIDE'`; a view
 > named `shared_rides` is provided for readability), and `route_segments` → **`trip_stops`**
 > plus **`trip_segments`**.
 
@@ -10,13 +10,20 @@
 
 ## 1. Cross-cutting conventions (and why)
 
+The migration names timestamp columns with a `_datetime` suffix. The examples below
+use historical design names such as `created_at`; use the migration's corresponding
+`created_datetime` name when querying the implemented schema. The same convention
+applies to `planned_eta_datetime`, `effective_from_datetime`, and
+`effective_to_datetime`.
+
 | Convention | Rationale |
 |---|---|
 | **Schema per module** (`identity`, `drivers`, `rides`, `matching`, `pricing`, `payments`, `tracking`, `platform`) | Ownership boundary; a schema can be moved to its own DB at extraction time. |
 | **UUID v7 primary keys** (`uuid` type, generated in app) | Time-ordered → B-tree-friendly inserts (unlike v4). Globally unique → safe across services and events. Not guessable → no IDOR enumeration. |
+| **Object names:** `ix_` for indexes, `uq_` for unique constraints, `ck_` for checks | Names identify each object's purpose; unique indexes also use `ix_`. |
 | **`timestamptz` everywhere**, stored in UTC | Never `timestamp without time zone`. |
 | **Money as `bigint` minor units + `char(3)` currency** | Exact, fast, no `numeric` rounding surprises. |
-| **Status as `text` + `CHECK` constraint** (not Postgres `ENUM`) | Adding an enum value needs a migration that can't run in a transaction on older PG versions and is awkward to remove. `CHECK` is trivially alterable. |
+| **Workflow status as `text` + `CHECK` constraint**; stable roles, ride types, and categories use enums | Workflow states change more often and are easier to evolve with checks; the original stable role/type/category enums are retained. |
 | **`created_at`, `updated_at`, `version`** on mutable aggregates | Auditing and optimistic locking. |
 | **No cross-schema FKs** except to `identity.users(id)` | Cross-module FKs block future extraction. Integrity across modules is maintained by events + reconciliation jobs. *Within* a module, use FKs aggressively. |
 | **`geography(Point, 4326)`** for points; `geometry(LineString, 4326)` for routes | See doc 05 for the geography vs. geometry tradeoff. |
@@ -26,135 +33,302 @@
 
 ## 2. ER Diagram
 
+Entity names are `<schema>_<table>` (mermaid doesn't allow dots). Schemas: `identity`,
+`drivers`, `rides`, `matching`, `tracking`, `pricing`, `payments`, `platform`.
+**Dashed lines are logical references** (no DB foreign key, because of the "no cross-schema FKs" rule
+	in section 1). Solid lines are real FKs within a schema.x
+
 ```mermaid
 erDiagram
-  USERS ||--o| RIDERS : "is a"
-  USERS ||--o| DRIVERS : "is a"
-  USERS ||--o{ REFRESH_TOKENS : has
-  DRIVERS ||--o{ VEHICLES : owns
-  DRIVERS ||--o| DRIVER_LOCATIONS : "latest position"
-  DRIVERS ||--o{ DRIVER_LOCATION_HISTORY : pings
-  RIDERS ||--o{ FARE_QUOTES : requests
-  RIDERS ||--o{ RIDES : books
-  FARE_QUOTES ||--o| RIDES : "used by"
-  DRIVERS ||--o{ TRIPS : drives
-  VEHICLES ||--o{ TRIPS : "used in"
-  TRIPS ||--|{ TRIP_STOPS : "ordered stops"
-  TRIPS ||--o{ TRIP_SEGMENTS : "realized legs"
-  TRIPS ||--o{ RIDES : serves
-  RIDES ||--|{ TRIP_STOPS : "pickup + dropoff"
-  RIDE_MATCHES ||--|{ RIDE_MATCH_PARTICIPANTS : has
-  RIDES ||--o{ RIDE_MATCH_PARTICIPANTS : "offered in"
-  RIDES ||--o| FARES : "charged by"
-  FARES ||--|{ FARE_BREAKDOWNS : "line items"
-  RATE_CARDS ||--o{ FARE_QUOTES : "priced with"
-  FARES ||--o{ PAYMENTS : "settled by"
-  PAYMENTS ||--o{ PAYMENT_ATTEMPTS : "tries"
+  %% ---------- identity ----------
+  identity_users ||--o| identity_riders : "is a"
+  identity_users ||--o{ identity_refresh_tokens : has
 
-  USERS {
+  %% ---------- drivers ----------
+  identity_users ||..o| drivers_drivers : "is a (logical)"
+  drivers_drivers ||--o{ drivers_vehicles : owns
+
+  %% ---------- tracking ----------
+  drivers_drivers ||..o| tracking_driver_locations : "latest position (logical)"
+  drivers_drivers ||..o{ tracking_driver_location_history : "pings (logical)"
+
+  %% ---------- rides ----------
+  identity_riders ||..o{ rides_rides : "books (logical)"
+  drivers_drivers ||..o{ rides_trips : "drives (logical)"
+  drivers_vehicles ||..o{ rides_trips : "used in (logical)"
+  rides_trips ||--o{ rides_rides : serves
+  rides_trips ||--|{ rides_trip_stops : "ordered stops"
+  rides_trips ||--o{ rides_trip_segments : "realized legs"
+  rides_rides ||--|{ rides_trip_stops : "pickup + dropoff"
+  rides_trip_stops ||--o{ rides_trip_segments : "leg ends at"
+
+  %% ---------- matching ----------
+  matching_ride_matches ||--|{ matching_ride_match_participants : has
+  matching_ride_matches ||--o{ matching_ride_proposal_lock : locks
+  rides_rides ||..o{ matching_ride_match_participants : "offered in (logical)"
+  rides_rides ||..o| matching_ride_proposal_lock : "at most one pending (logical)"
+  rides_trips ||..o{ matching_ride_matches : "insertion into (logical)"
+
+  %% ---------- pricing ----------
+  pricing_rate_cards ||--o{ pricing_fare_quotes : "priced with"
+  identity_riders ||..o{ pricing_fare_quotes : "requests (logical)"
+  pricing_fare_quotes ||..o| rides_rides : "used by (logical)"
+  rides_rides ||..o| pricing_fares : "charged by (logical)"
+  pricing_fares ||--|{ pricing_fare_breakdowns : "line items"
+
+  %% ---------- payments ----------
+  pricing_fares ||..o{ payments_payments : "settled by (logical)"
+  payments_payments ||--o{ payments_payment_attempts : tries
+  payments_payments ||..o{ payments_ledger_entries : "posts (logical)"
+
+  identity_users {
     uuid id PK
-    text email UK
-    text phone UK
+    citext email UK
+    text phone_e164 UK
     text password_hash
-    text_array roles
+    text full_name
+    user_roles_enum role
     text status
+    int token_version
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz deleted_at
   }
-  RIDERS {
+  identity_refresh_tokens {
+    uuid id PK "jti"
+    uuid user_id FK
+    uuid family_id "rotation family"
+    bytea token_hash
+    timestamptz expires_at
+    timestamptz revoked_at
+    uuid replaced_by
+    text user_agent
+    inet ip
+    timestamptz created_at
+  }
+  identity_riders {
     uuid user_id PK, FK
     numeric rating
+    int rating_count
     jsonb preferences
   }
-  DRIVERS {
-    uuid user_id PK, FK
-    text status
-    text availability
+
+  drivers_drivers {
+    uuid user_id PK "logical ref to users"
     text city_code
+    text license_number UK
+    text status
+    driver_status_enum availability
     numeric rating
+    timestamptz approved_at
+    timestamptz created_at
+    timestamptz updated_at
   }
-  VEHICLES {
+  drivers_vehicles {
     uuid id PK
     uuid driver_id FK
     text plate UK
+    text make
+    text model
+    text color
     smallint seats
-    bool is_active
+    vehicle_category_enum category
+    bool is_active "one active per driver"
+    timestamptz created_at
   }
-  RIDES {
+
+  tracking_driver_locations {
+    uuid driver_id PK
+    text city_code
+    geography location
+    smallint heading_deg
+    real speed_mps
+    real accuracy_m
+    text availability
+    timestamptz recorded_at
+    timestamptz received_at
+  }
+  tracking_driver_location_history {
+    uuid driver_id
+    uuid trip_id
+    geography location
+    real speed_mps
+    timestamptz recorded_at "partitioned by day"
+  }
+
+  rides_trips {
+    uuid id PK
+    uuid driver_id
+    uuid vehicle_id
+    text city_code
+    ride_type_enum mode
+    text status
+    smallint capacity
+    bool accepts_insertions
+    geometry planned_route
+    int version
+    timestamptz started_at
+    timestamptz completed_at
+  }
+  rides_rides {
     uuid id PK
     uuid rider_id
     uuid trip_id FK
-    text product
+    uuid quote_id "logical ref"
+    text city_code
+    ride_type_enum product
+    smallint seats
     text status
     geography pickup
     geography dropoff
-    uuid quote_id FK
-  }
-  TRIPS {
-    uuid id PK
-    uuid driver_id FK
-    uuid vehicle_id FK
-    text mode
-    text status
-    smallint capacity
+    text pickup_h3_r9
+    int solo_distance_m
+    int solo_duration_s
+    timestamptz max_pickup_at
+    timestamptz max_dropoff_at
+    timestamptz requested_at
+    timestamptz picked_up_at
+    timestamptz dropped_off_at
     int version
   }
-  TRIP_STOPS {
+  rides_trip_stops {
     uuid id PK
     uuid trip_id FK
     uuid ride_id FK
-    text kind
-    smallint seq
+    text kind "PICKUP or DROPOFF"
+    smallint seq "unique per trip, deferrable"
     text status
     geography location
+    timestamptz planned_eta
+    timestamptz arrived_at
+    timestamptz completed_at
   }
-  TRIP_SEGMENTS {
+  rides_trip_segments {
     uuid id PK
     uuid trip_id FK
     smallint seq
+    uuid from_stop_id "null for deadhead leg"
+    uuid to_stop_id FK
     int distance_m
     int duration_s
-    uuid_array onboard_ride_ids
+    uuid_array onboard_ride_ids "riders in car on this leg"
+    geometry path
   }
-  RIDE_MATCHES {
+
+  matching_ride_matches {
     uuid id PK
+    uuid trip_id "null for a new pair"
     text status
-    timestamptz expires_at
     jsonb plan
+    text algorithm
+    numeric score
+    timestamptz expires_at
+    timestamptz resolved_at
   }
-  RIDE_MATCH_PARTICIPANTS {
+  matching_ride_match_participants {
     uuid match_id PK, FK
-    uuid ride_id PK, FK
+    uuid ride_id PK
     text response
     bigint savings_minor
+    int added_duration_s
+    timestamptz responded_at
   }
-  FARE_QUOTES {
+  matching_ride_proposal_lock {
+    uuid ride_id PK
+    uuid match_id FK
+  }
+
+  pricing_rate_cards {
+    uuid id PK
+    text city_code
+    ride_type_enum product
+    text vehicle_category
+    int version
+    bigint base_minor
+    bigint per_km_minor
+    bigint per_min_minor
+    bigint minimum_minor
+    bigint booking_fee_minor
+    int pool_discount_bps
+    int tax_bps
+    timestamptz effective_from
+    timestamptz effective_to "no overlap per key"
+  }
+  pricing_fare_quotes {
     uuid id PK
     uuid rider_id
+    text city_code
     uuid rate_card_id FK
-    bigint solo_minor
-    bigint pool_minor
+    geography pickup
+    geography dropoff
+    int route_distance_m
+    int route_duration_s
+    text route_polyline
+    numeric surge_multiplier "1.00 until surge exists"
+    bigint solo_total_minor
+    bigint pool_total_minor
+    char currency
     timestamptz expires_at
   }
-  FARES {
+  pricing_fares {
     uuid id PK
-    uuid ride_id FK, UK
-    bigint total_minor
+    uuid ride_id UK
+    uuid trip_id
+    uuid quote_id
     text algorithm
+    jsonb algorithm_inputs
+    bigint subtotal_minor
+    bigint tax_minor
+    bigint total_minor
+    char currency
     text status
   }
-  FARE_BREAKDOWNS {
+  pricing_fare_breakdowns {
     uuid id PK
     uuid fare_id FK
     text item_type
     bigint amount_minor
+    text description
+    smallint seq
   }
-  PAYMENTS {
+
+  payments_payments {
     uuid id PK
-    uuid fare_id FK
-    text status
+    uuid fare_id
+    uuid ride_id
+    uuid rider_id
     bigint amount_minor
+    char currency
+    text method
+    text status
+    text psp
+    text psp_payment_id
     text idempotency_key UK
+    int version
+  }
+  payments_payment_attempts {
+    uuid id PK
+    uuid payment_id FK
+    text operation
+    text status
+    text error_code
+    text request_id
+    int latency_ms
+    timestamptz created_at
+  }
+  payments_ledger_entries {
+    bigint id PK
+    uuid txn_id "entries sum to zero"
+    text account
+    bigint amount_minor "debit +, credit -"
+    char currency
+    uuid ride_id
+    timestamptz created_at
   }
 ```
+
+`platform.*` tables (`outbox`, `processed_events`, `idempotency_keys`, `scheduled_jobs`, `audit_log`)
+are deliberately left out. They reference no business tables by FK and would clutter the diagram (see 3.9).
 
 ---
 
@@ -165,21 +339,22 @@ erDiagram
 ```sql
 CREATE SCHEMA identity;
 
+CREATE TYPE identity.user_roles_enum AS ENUM ('USER', 'DRIVER', 'ADMIN');
+
 CREATE TABLE identity.users (
     id              uuid PRIMARY KEY,
     email           citext UNIQUE,
     phone_e164      text UNIQUE,
     password_hash   text,                         -- argon2id via pwdlib
     full_name       text NOT NULL,
-    roles           text[] NOT NULL DEFAULT '{RIDER}',
+    role            identity.user_roles_enum NOT NULL,
     status          text NOT NULL DEFAULT 'ACTIVE'
                     CHECK (status IN ('ACTIVE','SUSPENDED','DELETED')),
     token_version   int  NOT NULL DEFAULT 0,      -- bump → invalidates all refresh tokens
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
     deleted_at      timestamptz,
-    CHECK (email IS NOT NULL OR phone_e164 IS NOT NULL),
-    CHECK (roles <@ ARRAY['RIDER','DRIVER','ADMIN','SUPPORT']::text[])
+    CHECK (email IS NOT NULL OR phone_e164 IS NOT NULL)
 );
 
 CREATE TABLE identity.refresh_tokens (
@@ -194,13 +369,11 @@ CREATE TABLE identity.refresh_tokens (
     ip           inet,
     created_at   timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ON identity.refresh_tokens (user_id) WHERE revoked_at IS NULL;
-CREATE INDEX ON identity.refresh_tokens (family_id);
+CREATE INDEX ix_refresh_tokens_active_user ON identity.refresh_tokens (user_id) WHERE revoked_at IS NULL;
+CREATE INDEX ix_refresh_tokens_family ON identity.refresh_tokens (family_id);
 ```
 
 - `citext` email avoids case-variant duplicates (needs `CREATE EXTENSION citext`).
-- Roles as an array is fine at this scale. A `user_roles` join table is the normalized alternative once you need per-role metadata.
-
 ### 3.2 `riders` and `drivers`, `vehicles`
 
 ```sql
@@ -213,21 +386,23 @@ CREATE TABLE identity.riders (
 
 CREATE SCHEMA drivers;
 
+CREATE TYPE drivers.driver_status_enum AS ENUM ('ACTIVE', 'INACTIVE');
+CREATE TYPE drivers.vehicle_category_enum AS ENUM ('HATCHBACK', 'SEDAN', 'SUV');
+
 CREATE TABLE drivers.drivers (
     user_id         uuid PRIMARY KEY,             -- references identity.users logically
     city_code       text NOT NULL,                -- 'HYD', 'BLR'
     license_number  text NOT NULL UNIQUE,
     status          text NOT NULL DEFAULT 'PENDING_APPROVAL'
                     CHECK (status IN ('PENDING_APPROVAL','APPROVED','SUSPENDED','REJECTED')),
-    availability    text NOT NULL DEFAULT 'OFFLINE'
-                    CHECK (availability IN ('OFFLINE','AVAILABLE','ON_TRIP')),
+    availability    drivers.driver_status_enum NOT NULL,
     rating          numeric(3,2) NOT NULL DEFAULT 5.00,
     approved_at     timestamptz,
     created_at      timestamptz NOT NULL DEFAULT now(),
     updated_at      timestamptz NOT NULL DEFAULT now(),
-    CHECK (availability = 'OFFLINE' OR status = 'APPROVED')
+    CHECK (availability = 'INACTIVE' OR status = 'APPROVED')
 );
-CREATE INDEX ON drivers.drivers (city_code, availability);
+CREATE INDEX ix_drivers_city_availability ON drivers.drivers (city_code, availability);
 
 CREATE TABLE drivers.vehicles (
     id          uuid PRIMARY KEY,
@@ -237,12 +412,12 @@ CREATE TABLE drivers.vehicles (
     model       text NOT NULL,
     color       text NOT NULL,
     seats       smallint NOT NULL CHECK (seats BETWEEN 1 AND 8),
-    category    text NOT NULL CHECK (category IN ('HATCHBACK','SEDAN','SUV')),
+    category    drivers.vehicle_category_enum NOT NULL,
     is_active   boolean NOT NULL DEFAULT false,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
 -- One active vehicle per driver, enforced by the DB, not just app code:
-CREATE UNIQUE INDEX one_active_vehicle_per_driver
+CREATE UNIQUE INDEX ix_one_active_vehicle_per_driver
     ON drivers.vehicles (driver_id) WHERE is_active;
 ```
 
@@ -254,12 +429,14 @@ CREATE UNIQUE INDEX one_active_vehicle_per_driver
 ```sql
 CREATE SCHEMA rides;
 
+CREATE TYPE rides.ride_type_enum AS ENUM ('SOLO_RIDE', 'POOL_RIDE');
+
 CREATE TABLE rides.trips (
     id              uuid PRIMARY KEY,
     driver_id       uuid NOT NULL,
     vehicle_id      uuid NOT NULL,
     city_code       text NOT NULL,
-    mode            text NOT NULL CHECK (mode IN ('SOLO','POOL')),
+    mode            rides.ride_type_enum NOT NULL,
     status          text NOT NULL CHECK (status IN
                     ('DISPATCHING','EN_ROUTE','IN_PROGRESS','COMPLETED','CANCELLED')),
     capacity        smallint NOT NULL CHECK (capacity BETWEEN 1 AND 8),
@@ -272,14 +449,14 @@ CREATE TABLE rides.trips (
     updated_at      timestamptz NOT NULL DEFAULT now()
 );
 -- A driver can be on at most one active trip:
-CREATE UNIQUE INDEX one_active_trip_per_driver ON rides.trips (driver_id)
+CREATE UNIQUE INDEX ix_one_active_trip_per_driver ON rides.trips (driver_id)
     WHERE status IN ('DISPATCHING','EN_ROUTE','IN_PROGRESS');
 -- Pool candidate search: only open pool trips, spatially indexed.
-CREATE INDEX trips_open_pool_route_gist ON rides.trips USING gist (planned_route)
-    WHERE mode = 'POOL' AND accepts_insertions;
+CREATE INDEX ix_trips_open_pool_route_gist ON rides.trips USING gist (planned_route)
+    WHERE mode = 'POOL_RIDE' AND accepts_insertions;
 
 CREATE VIEW rides.shared_rides AS
-    SELECT * FROM rides.trips WHERE mode = 'POOL';
+    SELECT * FROM rides.trips WHERE mode = 'POOL_RIDE';
 
 CREATE TABLE rides.rides (
     id                uuid PRIMARY KEY,
@@ -287,7 +464,7 @@ CREATE TABLE rides.rides (
     trip_id           uuid REFERENCES rides.trips(id),
     quote_id          uuid NOT NULL,                -- pricing.fare_quotes (logical ref)
     city_code         text NOT NULL,
-    product           text NOT NULL CHECK (product IN ('SOLO','POOL')),
+    product           rides.ride_type_enum NOT NULL,
     seats             smallint NOT NULL DEFAULT 1 CHECK (seats BETWEEN 1 AND 2),
     status            text NOT NULL CHECK (status IN
                       ('REQUESTED','MATCHING','PROPOSED','DRIVER_OFFERED','DRIVER_ASSIGNED',
@@ -309,17 +486,17 @@ CREATE TABLE rides.rides (
     CHECK (NOT ST_Equals(pickup::geometry, dropoff::geometry))
 );
 -- One active ride per rider (business rule + abuse prevention):
-CREATE UNIQUE INDEX one_active_ride_per_rider ON rides.rides (rider_id)
+CREATE UNIQUE INDEX ix_one_active_ride_per_rider ON rides.rides (rider_id)
     WHERE status NOT IN ('COMPLETED','CANCELLED','NO_SHOW','NO_DRIVERS');
-CREATE INDEX rides_rider_history ON rides.rides (rider_id, requested_at DESC);  -- trip history
-CREATE INDEX rides_trip ON rides.rides (trip_id);
+CREATE INDEX ix_rides_rider_history ON rides.rides (rider_id, requested_at DESC);  -- trip history
+CREATE INDEX ix_rides_trip ON rides.rides (trip_id);
 -- Matcher backlog (small, hot): partial index keeps it tiny.
-CREATE INDEX rides_matching_pickup_gist ON rides.rides USING gist (pickup)
+CREATE INDEX ix_rides_matching_pickup_gist ON rides.rides USING gist (pickup)
     WHERE status = 'MATCHING';
 ```
 
 **Index rationale:**
-- `rides_rider_history (rider_id, requested_at DESC)` serves `WHERE rider_id = ? ORDER BY requested_at DESC LIMIT 20` with keyset pagination, an index-only range scan.
+- `ix_rides_rider_history (rider_id, requested_at DESC)` serves `WHERE rider_id = ? ORDER BY requested_at DESC LIMIT 20` with keyset pagination, an index-only range scan.
 - Partial GiST on `MATCHING` rides: the full table grows forever, but at most a few hundred rides are in MATCHING at once. A partial index stays tiny and hot in memory.
 
 ### 3.4 `rides.trip_stops` and `rides.trip_segments` (= route_segments)
@@ -339,7 +516,7 @@ CREATE TABLE rides.trip_stops (
     completed_at  timestamptz,
     UNIQUE (ride_id, kind),
     -- seq unique per trip, deferrable so a re-sequence can swap values in one tx:
-    CONSTRAINT trip_stop_seq_unique UNIQUE (trip_id, seq) DEFERRABLE INITIALLY DEFERRED
+    CONSTRAINT uq_trip_stops_trip_seq UNIQUE (trip_id, seq) DEFERRABLE INITIALLY DEFERRED
 );
 
 -- Immutable record of each realized leg between consecutive stops. The fare engine's input.
@@ -355,7 +532,7 @@ CREATE TABLE rides.trip_segments (
     path              geometry(LineString, 4326),   -- map-matched actual path
     UNIQUE (trip_id, seq)
 );
-CREATE INDEX ON rides.trip_segments USING gin (onboard_ride_ids);
+CREATE INDEX ix_trip_segments_onboard_ride_ids ON rides.trip_segments USING gin (onboard_ride_ids);
 ```
 
 Why `DEFERRABLE` on `(trip_id, seq)`: inserting B between existing stops means shifting
@@ -381,7 +558,7 @@ CREATE TABLE matching.ride_matches (
     resolved_at     timestamptz,
     created_at      timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX pending_matches_expiry ON matching.ride_matches (expires_at) WHERE status = 'PENDING';
+CREATE INDEX ix_pending_matches_expiry ON matching.ride_matches (expires_at) WHERE status = 'PENDING';
 
 CREATE TABLE matching.ride_match_participants (
     match_id         uuid NOT NULL REFERENCES matching.ride_matches(id) ON DELETE CASCADE,
@@ -399,7 +576,7 @@ CREATE TABLE matching.ride_proposal_lock (
 );
 ```
 
-`pending_matches_expiry` is what the expiry sweeper polls (`WHERE status='PENDING' AND expires_at < now() FOR UPDATE SKIP LOCKED`).
+`ix_pending_matches_expiry` is what the expiry sweeper polls (`WHERE status='PENDING' AND expires_at < now() FOR UPDATE SKIP LOCKED`).
 
 ### 3.6 `tracking.driver_locations` (latest) and history
 
@@ -418,7 +595,7 @@ CREATE TABLE tracking.driver_locations (
     recorded_at  timestamptz NOT NULL,    -- device time
     received_at  timestamptz NOT NULL DEFAULT now()
 ) WITH (fillfactor = 70);                 -- room for HOT updates
-CREATE INDEX driver_locations_available_gist ON tracking.driver_locations
+CREATE INDEX ix_driver_locations_available_gist ON tracking.driver_locations
     USING gist (location) WHERE availability = 'AVAILABLE';
 
 -- History: append-only, partitioned by day, dropped after retention.
@@ -429,8 +606,8 @@ CREATE TABLE tracking.driver_location_history (
     speed_mps    real,
     recorded_at  timestamptz NOT NULL
 ) PARTITION BY RANGE (recorded_at);
-CREATE INDEX ON tracking.driver_location_history (driver_id, recorded_at);
-CREATE INDEX ON tracking.driver_location_history USING brin (recorded_at);
+CREATE INDEX ix_driver_location_history_driver_recorded ON tracking.driver_location_history (driver_id, recorded_at);
+CREATE INDEX ix_driver_location_history_recorded_brin ON tracking.driver_location_history USING brin (recorded_at);
 -- Partitions are created ahead of time by pg_partman (or a cron job):
 -- CREATE TABLE tracking.driver_location_history_20261113 PARTITION OF ... FOR VALUES FROM ('2026-11-13') TO ('2026-11-14');
 ```
@@ -456,7 +633,7 @@ CREATE SCHEMA pricing;
 CREATE TABLE pricing.rate_cards (
     id                 uuid PRIMARY KEY,
     city_code          text NOT NULL,
-    product            text NOT NULL CHECK (product IN ('SOLO','POOL')),
+    product            rides.ride_type_enum NOT NULL,
     vehicle_category   text NOT NULL,
     version            int NOT NULL,
     base_minor         bigint NOT NULL,
@@ -492,7 +669,7 @@ CREATE TABLE pricing.fare_quotes (
     expires_at         timestamptz NOT NULL,
     created_at         timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ON pricing.fare_quotes (expires_at);   -- cleanup job
+CREATE INDEX ix_fare_quotes_expires_at ON pricing.fare_quotes (expires_at);   -- cleanup job
 
 CREATE TABLE pricing.fares (
     id               uuid PRIMARY KEY,
@@ -553,7 +730,7 @@ CREATE TABLE payments.payments (
     updated_at        timestamptz NOT NULL DEFAULT now(),
     UNIQUE (psp, psp_payment_id)
 );
-CREATE INDEX ON payments.payments (rider_id, created_at DESC);   -- payment history
+CREATE INDEX ix_payments_rider_history ON payments.payments (rider_id, created_at DESC);   -- payment history
 
 CREATE TABLE payments.payment_attempts (
     id             uuid PRIMARY KEY,
@@ -576,7 +753,7 @@ CREATE TABLE payments.ledger_entries (
     ride_id       uuid,
     created_at    timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX ON payments.ledger_entries (account, created_at);
+CREATE INDEX ix_ledger_entries_account_created ON payments.ledger_entries (account, created_at);
 -- Invariant (checked by a nightly job and a deferred constraint trigger): SUM(amount) per txn_id = 0
 ```
 
@@ -599,7 +776,7 @@ CREATE TABLE platform.outbox (
     created_at      timestamptz NOT NULL DEFAULT now(),
     published_at    timestamptz
 );
-CREATE INDEX outbox_unpublished ON platform.outbox (id) WHERE published_at IS NULL;
+CREATE INDEX ix_outbox_unpublished ON platform.outbox (id) WHERE published_at IS NULL;
 
 CREATE TABLE platform.processed_events (            -- consumer-side "inbox" dedupe
     consumer_group  text NOT NULL,
@@ -627,7 +804,7 @@ CREATE TABLE platform.scheduled_jobs (               -- durable timers (offer/pr
     status      text NOT NULL DEFAULT 'PENDING',
     attempts    int NOT NULL DEFAULT 0
 );
-CREATE INDEX ON platform.scheduled_jobs (run_at) WHERE status = 'PENDING';
+CREATE INDEX ix_scheduled_jobs_pending_run_at ON platform.scheduled_jobs (run_at) WHERE status = 'PENDING';
 
 CREATE TABLE platform.audit_log (
     id          bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
