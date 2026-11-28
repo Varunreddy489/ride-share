@@ -17,7 +17,7 @@ USER_ROLES_ENUM = postgresql.ENUM(
     schema="identity",
     create_type=False,
 )
-DRIVER_STATUS_ENUM = postgresql.ENUM(
+DRIVER_AVAILABILITY_ENUM = postgresql.ENUM(
     "ACTIVE",
     "INACTIVE",
     name="driver_status_enum",
@@ -237,7 +237,7 @@ JOB_TYPE_ENUM = postgresql.ENUM(
 JOB_STATUS_ENUM = postgresql.ENUM(
     "PENDING",
     "RUNNING",
-    "COMTED",
+    "COMPLETED",
     "FAILED",
     name="job_status_enum",
     schema="platform",
@@ -246,7 +246,7 @@ JOB_STATUS_ENUM = postgresql.ENUM(
 
 all_enums = (
     USER_ROLES_ENUM,
-    DRIVER_STATUS_ENUM,
+    DRIVER_AVAILABILITY_ENUM,
     RIDE_TYPE_ENUM,
     VEHICLE_CATEGORY_ENUM,
     USER_STATUS_ENUM,
@@ -399,7 +399,7 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Uuid(), primary_key=True),
         sa.Column("city_code", sa.Text(), nullable=False),
         sa.Column("license_number", sa.Text(), nullable=False),
-        sa.Column("availability", DRIVER_STATUS_ENUM, nullable=False),
+        sa.Column("availability", DRIVER_AVAILABILITY_ENUM, nullable=False),
         sa.Column(
             "rating",
             sa.Numeric(3, 2),
@@ -904,7 +904,7 @@ def upgrade() -> None:
     op.create_index(
         "ix_fare_quotes_pickup",
         "fare_quotes",
-        ["pidriver_location_historyckup"],
+        ["pickup"],
         schema="pricing",
         postgresql_using="gist",
     )
@@ -1172,11 +1172,6 @@ def downgrade() -> None:
     op.drop_table("fare_quotes", schema="pricing")
     op.drop_table("rate_cards", schema="pricing")
 
-    op.drop_index(
-        "ix_driver_locations_available_gist",
-        table_name="driver_locations",
-        schema="tracking",
-    )
     op.drop_index(
         "ix_driver_locations_location", table_name="driver_locations", schema="tracking"
     )
