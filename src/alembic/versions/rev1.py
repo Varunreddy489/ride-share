@@ -40,6 +40,239 @@ VEHICLE_CATEGORY_ENUM = postgresql.ENUM(
     create_type=False,
 )
 
+USER_STATUS_ENUM = postgresql.ENUM(
+    "ACTIVE",
+    "SUSPENDED",
+    "DELETED",
+    name="user_status_enum",
+    schema="identity",
+    create_type=False,
+)
+DRIVER_APPROVAL_STATUS_ENUM = postgresql.ENUM(
+    "PENDING_APPROVAL",
+    "APPROVED",
+    "SUSPENDED",
+    "REJECTED",
+    name="driver_approval_status_enum",
+    schema="drivers",
+    create_type=False,
+)
+TRIP_STATUS_ENUM = postgresql.ENUM(
+    "DISPATCHING",
+    "EN_ROUTE",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "CANCELLED",
+    name="trip_status_enum",
+    schema="rides",
+    create_type=False,
+)
+RIDE_STATUS_ENUM = postgresql.ENUM(
+    "REQUESTED",
+    "MATCHING",
+    "PROPOSED",
+    "DRIVER_OFFERED",
+    "DRIVER_ASSIGNED",
+    "DRIVER_ARRIVED",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "CANCELLED",
+    "NO_SHOW",
+    "NO_DRIVERS",
+    name="ride_status_enum",
+    schema="rides",
+    create_type=False,
+)
+CANCELLATION_ACTOR_ENUM = postgresql.ENUM(
+    "RIDER",
+    "DRIVER",
+    "SYSTEM",
+    "ADMIN",
+    name="cancellation_actor_enum",
+    schema="rides",
+    create_type=False,
+)
+STOP_KIND_ENUM = postgresql.ENUM(
+    "PICKUP", "DROPOFF", name="stop_kind_enum", schema="rides", create_type=False
+)
+STOP_STATUS_ENUM = postgresql.ENUM(
+    "PLANNED",
+    "ARRIVED",
+    "COMPLETED",
+    "SKIPPED",
+    name="stop_status_enum",
+    schema="rides",
+    create_type=False,
+)
+MATCH_STATUS_ENUM = postgresql.ENUM(
+    "PENDING",
+    "ACCEPTED",
+    "DECLINED",
+    "EXPIRED",
+    "SUPERSEDED",
+    name="match_status_enum",
+    schema="matching",
+    create_type=False,
+)
+MATCH_RESPONSE_ENUM = postgresql.ENUM(
+    "PENDING",
+    "ACCEPTED",
+    "DECLINED",
+    name="match_response_enum",
+    schema="matching",
+    create_type=False,
+)
+MATCH_ALGORITHM_ENUM = postgresql.ENUM(
+    "insertion_v1",
+    "insertion_v2",
+    name="match_algorithm_enum",
+    schema="matching",
+    create_type=False,
+)
+LOCATION_AVAILABILITY_ENUM = postgresql.ENUM(
+    "AVAILABLE",
+    "ON_TRIP",
+    name="location_availability_enum",
+    schema="tracking",
+    create_type=False,
+)
+FARE_STATUS_ENUM = postgresql.ENUM(
+    "FINALIZED",
+    "ADJUSTED",
+    "VOIDED",
+    name="fare_status_enum",
+    schema="pricing",
+    create_type=False,
+)
+FARE_ALGORITHM_ENUM = postgresql.ENUM(
+    "upfront_v1",
+    "segment_shapley_v1",
+    name="fare_algorithm_enum",
+    schema="pricing",
+    create_type=False,
+)
+FARE_ITEM_TYPE_ENUM = postgresql.ENUM(
+    "BASE",
+    "DISTANCE",
+    "TIME",
+    "SURGE",
+    "POOL_DISCOUNT",
+    "BOOKING_FEE",
+    "CANCELLATION_FEE",
+    "WAIT_TIME",
+    "TAX",
+    "PROMO",
+    "ADJUSTMENT",
+    "ROUNDING",
+    name="fare_item_type_enum",
+    schema="pricing",
+    create_type=False,
+)
+PAYMENT_METHOD_ENUM = postgresql.ENUM(
+    "CARD",
+    "UPI",
+    "WALLET",
+    "CASH",
+    name="payment_method_enum",
+    schema="payments",
+    create_type=False,
+)
+PAYMENT_STATUS_ENUM = postgresql.ENUM(
+    "PENDING",
+    "AUTHORIZED",
+    "CAPTURED",
+    "FAILED",
+    "REFUNDED",
+    "PARTIALLY_REFUNDED",
+    name="payment_status_enum",
+    schema="payments",
+    create_type=False,
+)
+PAYMENT_OPERATION_ENUM = postgresql.ENUM(
+    "AUTHORIZE",
+    "CAPTURE",
+    "REFUND",
+    "VOID",
+    name="payment_operation_enum",
+    schema="payments",
+    create_type=False,
+)
+PAYMENT_ATTEMPT_STATUS_ENUM = postgresql.ENUM(
+    "SUCCEEDED",
+    "FAILED",
+    "TIMEOUT",
+    name="payment_attempt_status_enum",
+    schema="payments",
+    create_type=False,
+)
+IDEMPOTENCY_STATUS_ENUM = postgresql.ENUM(
+    "IN_PROGRESS",
+    "COMPLETED",
+    name="idempotency_status_enum",
+    schema="platform",
+    create_type=False,
+)
+EVENT_TYPE_ENUM = postgresql.ENUM(
+    "RIDE_REQUESTED",
+    "RIDE_MATCHED",
+    "RIDE_ACCEPTED",
+    "RIDE_STARTED",
+    "RIDE_COMPLETED",
+    "DRIVER_LOCATION_UPDATED",
+    "FARE_CALCULATED",
+    "PAYMENT_COMPLETED",
+    "NOTIFICATION_CREATED",
+    "MATCH_PROPOSED",
+    name="event_type_enum",
+    schema="platform",
+    create_type=False,
+)
+JOB_TYPE_ENUM = postgresql.ENUM(
+    "EXPIRE_DRIVER_OFFER",
+    "EXPIRE_MATCH_PROPOSAL",
+    name="job_type_enum",
+    schema="platform",
+    create_type=False,
+)
+JOB_STATUS_ENUM = postgresql.ENUM(
+    "PENDING",
+    "RUNNING",
+    "COMTED",
+    "FAILED",
+    name="job_status_enum",
+    schema="platform",
+    create_type=False,
+)
+
+all_enums = (
+    USER_ROLES_ENUM,
+    DRIVER_STATUS_ENUM,
+    RIDE_TYPE_ENUM,
+    VEHICLE_CATEGORY_ENUM,
+    USER_STATUS_ENUM,
+    DRIVER_APPROVAL_STATUS_ENUM,
+    TRIP_STATUS_ENUM,
+    RIDE_STATUS_ENUM,
+    CANCELLATION_ACTOR_ENUM,
+    STOP_KIND_ENUM,
+    STOP_STATUS_ENUM,
+    MATCH_STATUS_ENUM,
+    MATCH_RESPONSE_ENUM,
+    MATCH_ALGORITHM_ENUM,
+    LOCATION_AVAILABILITY_ENUM,
+    FARE_STATUS_ENUM,
+    FARE_ALGORITHM_ENUM,
+    FARE_ITEM_TYPE_ENUM,
+    PAYMENT_METHOD_ENUM,
+    PAYMENT_STATUS_ENUM,
+    PAYMENT_OPERATION_ENUM,
+    PAYMENT_ATTEMPT_STATUS_ENUM,
+    IDEMPOTENCY_STATUS_ENUM,
+    EVENT_TYPE_ENUM,
+    JOB_TYPE_ENUM,
+    JOB_STATUS_ENUM,
+)
+
 
 def upgrade() -> None:
     op.execute("CREATE EXTENSION IF NOT EXISTS citext")
@@ -59,10 +292,8 @@ def upgrade() -> None:
         op.execute(f"CREATE SCHEMA {schema}")
 
     bind = op.get_bind()
-    USER_ROLES_ENUM.create(bind)
-    DRIVER_STATUS_ENUM.create(bind)
-    RIDE_TYPE_ENUM.create(bind)
-    VEHICLE_CATEGORY_ENUM.create(bind)
+    for enum_type in all_enums:
+        enum_type.create(bind)
 
     # Stores user identity, contact details, account role, and lifecycle state.
     op.create_table(
@@ -75,7 +306,7 @@ def upgrade() -> None:
         sa.Column("role", USER_ROLES_ENUM, nullable=False),
         sa.Column(
             "status",
-            sa.Text(),
+            USER_STATUS_ENUM,
             server_default="ACTIVE",
             nullable=False,
         ),
@@ -93,10 +324,6 @@ def upgrade() -> None:
         ),
         sa.UniqueConstraint("email", name="uq_users_email"),
         sa.UniqueConstraint("phone_number", name="uq_users_phone_number"),
-        sa.CheckConstraint(
-            "status IN ('ACTIVE', 'SUSPENDED', 'DELETED')",
-            name="ck_users_status",
-        ),
         sa.CheckConstraint(
             "email IS NOT NULL OR phone_number IS NOT NULL",
             name="ck_users_contact",
@@ -172,12 +399,6 @@ def upgrade() -> None:
         sa.Column("user_id", sa.Uuid(), primary_key=True),
         sa.Column("city_code", sa.Text(), nullable=False),
         sa.Column("license_number", sa.Text(), nullable=False),
-        sa.Column(
-            "status",
-            sa.Text(),
-            server_default="PENDING_APPROVAL",
-            nullable=False,
-        ),
         sa.Column("availability", DRIVER_STATUS_ENUM, nullable=False),
         sa.Column(
             "rating",
@@ -198,10 +419,6 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.UniqueConstraint("license_number", name="uq_drivers_license_number"),
-        sa.CheckConstraint(
-            "status IN ('PENDING_APPROVAL', 'APPROVED', 'SUSPENDED', 'REJECTED')",
-            name="ck_drivers_status",
-        ),
         sa.CheckConstraint(
             "availability = 'INACTIVE' OR status = 'APPROVED'",
             name="ck_drivers_approved_availability",
@@ -236,7 +453,7 @@ def upgrade() -> None:
             server_default=sa.func.now(),
             nullable=False,
         ),
-        sa.UniqueConstraint("plate", name="uq_vehicles_plate"),
+        sa.UniqueConstraint("number_plate", name="uq_vehicles_number_plate"),
         sa.CheckConstraint("seats BETWEEN 1 AND 8", name="ck_vehicles_seats"),
         schema="drivers",
     )
@@ -257,7 +474,7 @@ def upgrade() -> None:
         sa.Column("vehicle_id", sa.Uuid(), nullable=False),
         sa.Column("city_code", sa.Text(), nullable=False),
         sa.Column("mode", RIDE_TYPE_ENUM, nullable=False),
-        sa.Column("status", sa.Text(), nullable=False),
+        sa.Column("status", TRIP_STATUS_ENUM, nullable=False),
         sa.Column("capacity", sa.SmallInteger(), nullable=False),
         sa.Column(
             "accepts_insertions",
@@ -282,10 +499,6 @@ def upgrade() -> None:
             sa.DateTime(timezone=True),
             server_default=sa.func.now(),
             nullable=False,
-        ),
-        sa.CheckConstraint(
-            "status IN ('DISPATCHING', 'EN_ROUTE', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED')",
-            name="ck_trips_status",
         ),
         sa.CheckConstraint("capacity BETWEEN 1 AND 8", name="ck_trips_capacity"),
         schema="rides",
@@ -329,7 +542,7 @@ def upgrade() -> None:
         sa.Column("city_code", sa.Text(), nullable=False),
         sa.Column("product", RIDE_TYPE_ENUM, nullable=False),
         sa.Column("seats", sa.SmallInteger(), server_default="1", nullable=False),
-        sa.Column("status", sa.Text(), nullable=False),
+        sa.Column("status", RIDE_STATUS_ENUM, nullable=False),
         sa.Column(
             "pickup", Geography("POINT", srid=4326, spatial_index=False), nullable=False
         ),
@@ -343,7 +556,7 @@ def upgrade() -> None:
         sa.Column("solo_duration_s", sa.Integer(), nullable=False),
         sa.Column("max_pickup_datetime", sa.DateTime(timezone=True)),
         sa.Column("max_dropoff_datetime", sa.DateTime(timezone=True)),
-        sa.Column("cancelled_by", sa.Text()),
+        sa.Column("cancelled_by", CANCELLATION_ACTOR_ENUM),
         sa.Column("cancel_reason", sa.Text()),
         sa.Column(
             "requested_datetime",
@@ -361,16 +574,6 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint("seats BETWEEN 1 AND 2", name="ck_rides_seats"),
-        sa.CheckConstraint(
-            "status IN ('REQUESTED', 'MATCHING', 'PROPOSED', 'DRIVER_OFFERED', "
-            "'DRIVER_ASSIGNED', 'DRIVER_ARRIVED', 'IN_PROGRESS', 'COMPLETED', "
-            "'CANCELLED', 'NO_SHOW', 'NO_DRIVERS')",
-            name="ck_rides_status",
-        ),
-        sa.CheckConstraint(
-            "cancelled_by IS NULL OR cancelled_by IN ('RIDER', 'DRIVER', 'SYSTEM', 'ADMIN')",
-            name="ck_rides_cancelled_by",
-        ),
         sa.CheckConstraint(
             "NOT ST_Equals(pickup::geometry, dropoff::geometry)",
             name="ck_rides_distinct_endpoints",
@@ -428,9 +631,9 @@ def upgrade() -> None:
             sa.ForeignKey("rides.rides.id"),
             nullable=False,
         ),
-        sa.Column("kind", sa.Text(), nullable=False),
-        sa.Column("seq", sa.SmallInteger(), nullable=False),
-        sa.Column("status", sa.Text(), server_default="PLANNED", nullable=False),
+        sa.Column("stop_type", STOP_KIND_ENUM, nullable=False),
+        sa.Column("stop_sequence", sa.SmallInteger(), nullable=False),
+        sa.Column("status", STOP_STATUS_ENUM, server_default="PLANNED", nullable=False),
         sa.Column(
             "location",
             Geography("POINT", srid=4326, spatial_index=False),
@@ -439,16 +642,13 @@ def upgrade() -> None:
         sa.Column("planned_eta_datetime", sa.DateTime(timezone=True)),
         sa.Column("arrived_datetime", sa.DateTime(timezone=True)),
         sa.Column("completed_datetime", sa.DateTime(timezone=True)),
-        sa.CheckConstraint("kind IN ('PICKUP', 'DROPOFF')", name="ck_trip_stops_kind"),
-        sa.CheckConstraint(
-            "status IN ('PLANNED', 'ARRIVED', 'COMPLETED', 'SKIPPED')",
-            name="ck_trip_stops_status",
+        sa.UniqueConstraint(
+            "ride_id", "stop_type", name="uq_trip_stops_ride_stop_type"
         ),
-        sa.UniqueConstraint("ride_id", "kind", name="uq_trip_stops_ride_kind"),
         sa.UniqueConstraint(
             "trip_id",
-            "seq",
-            name="uq_trip_stops_trip_seq",
+            "stop_sequence",
+            name="uq_trip_stops_trip_stop_sequence",
             deferrable=True,
             initially="DEFERRED",
         ),
@@ -512,10 +712,10 @@ def upgrade() -> None:
         "ride_matches",
         sa.Column("id", sa.Uuid(), primary_key=True),
         sa.Column("trip_id", sa.Uuid()),
-        sa.Column("status", sa.Text(), nullable=False),
+        sa.Column("status", MATCH_STATUS_ENUM, nullable=False),
         sa.Column("plan", postgresql.JSONB(), nullable=False),
-        sa.Column("algorithm", sa.Text(), nullable=False),
-        sa.Column("score", sa.Numeric(), nullable=False),
+        sa.Column("algorithm", MATCH_ALGORITHM_ENUM, nullable=False),
+        sa.Column("ride_match_score", sa.Numeric(), nullable=False),
         sa.Column("expires_datetime", sa.DateTime(timezone=True), nullable=False),
         sa.Column("resolved_datetime", sa.DateTime(timezone=True)),
         sa.Column(
@@ -523,10 +723,6 @@ def upgrade() -> None:
             sa.DateTime(timezone=True),
             server_default=sa.func.now(),
             nullable=False,
-        ),
-        sa.CheckConstraint(
-            "status IN ('PENDING', 'ACCEPTED', 'DECLINED', 'EXPIRED', 'SUPERSEDED')",
-            name="ck_ride_matches_status",
         ),
         schema="matching",
     )
@@ -547,14 +743,12 @@ def upgrade() -> None:
             primary_key=True,
         ),
         sa.Column("ride_id", sa.Uuid(), primary_key=True),
-        sa.Column("response", sa.Text(), server_default="PENDING", nullable=False),
+        sa.Column(
+            "response", MATCH_RESPONSE_ENUM, server_default="PENDING", nullable=False
+        ),
         sa.Column("savings_minor", sa.BigInteger(), nullable=False),
         sa.Column("added_duration_s", sa.Integer(), nullable=False),
         sa.Column("responded_datetime", sa.DateTime(timezone=True)),
-        sa.CheckConstraint(
-            "response IN ('PENDING', 'ACCEPTED', 'DECLINED')",
-            name="ck_ride_match_participants_response",
-        ),
         sa.CheckConstraint(
             "savings_minor >= 0",
             name="ck_ride_match_participants_savings",
@@ -591,7 +785,7 @@ def upgrade() -> None:
         sa.Column("heading_deg", sa.SmallInteger()),
         sa.Column("speed_mps", sa.REAL()),
         sa.Column("accuracy_m", sa.REAL()),
-        sa.Column("availability", sa.Text(), nullable=False),
+        sa.Column("availability", LOCATION_AVAILABILITY_ENUM, nullable=False),
         sa.Column("recorded_datetime", sa.DateTime(timezone=True), nullable=False),
         sa.Column(
             "received_datetime",
@@ -613,49 +807,6 @@ def upgrade() -> None:
         schema="tracking",
         postgresql_using="gist",
     )
-    op.create_index(
-        "ix_driver_locations_available_gist",
-        "driver_locations",
-        ["location"],
-        schema="tracking",
-        postgresql_using="gist",
-        postgresql_where=sa.text("availability = 'AVAILABLE'"),
-    )
-    # Stores append-only, time-partitioned driver location history.
-    op.create_table(
-        "driver_location_history",
-        sa.Column("driver_id", sa.Uuid(), nullable=False),
-        sa.Column("trip_id", sa.Uuid()),
-        sa.Column(
-            "location",
-            Geography("POINT", srid=4326, spatial_index=False),
-            nullable=False,
-        ),
-        sa.Column("speed_mps", sa.REAL()),
-        sa.Column("recorded_datetime", sa.DateTime(timezone=True), nullable=False),
-        schema="tracking",
-        postgresql_partition_by="RANGE (recorded_datetime)",
-    )
-    op.create_index(
-        "ix_driver_location_history_location",
-        "driver_location_history",
-        ["location"],
-        schema="tracking",
-        postgresql_using="gist",
-    )
-    op.create_index(
-        "ix_driver_location_history_driver_recorded",
-        "driver_location_history",
-        ["driver_id", "recorded_datetime"],
-        schema="tracking",
-    )
-    op.create_index(
-        "ix_driver_location_history_recorded_brin",
-        "driver_location_history",
-        ["recorded_datetime"],
-        schema="tracking",
-        postgresql_using="brin",
-    )
 
     # Defines versioned city/product pricing and prevents overlapping effective periods.
     op.create_table(
@@ -663,7 +814,7 @@ def upgrade() -> None:
         sa.Column("id", sa.Uuid(), primary_key=True),
         sa.Column("city_code", sa.Text(), nullable=False),
         sa.Column("product", RIDE_TYPE_ENUM, nullable=False),
-        sa.Column("vehicle_category", sa.Text(), nullable=False),
+        sa.Column("vehicle_category", VEHICLE_CATEGORY_ENUM, nullable=False),
         sa.Column("version", sa.Integer(), nullable=False),
         sa.Column("base_minor", sa.BigInteger(), nullable=False),
         sa.Column("per_km_minor", sa.BigInteger(), nullable=False),
@@ -753,7 +904,7 @@ def upgrade() -> None:
     op.create_index(
         "ix_fare_quotes_pickup",
         "fare_quotes",
-        ["pickup"],
+        ["pidriver_location_historyckup"],
         schema="pricing",
         postgresql_using="gist",
     )
@@ -777,13 +928,13 @@ def upgrade() -> None:
         sa.Column("ride_id", sa.Uuid(), nullable=False),
         sa.Column("trip_id", sa.Uuid(), nullable=False),
         sa.Column("quote_id", sa.Uuid(), nullable=False),
-        sa.Column("algorithm", sa.Text(), nullable=False),
+        sa.Column("algorithm", FARE_ALGORITHM_ENUM, nullable=False),
         sa.Column("algorithm_inputs", postgresql.JSONB(), nullable=False),
         sa.Column("subtotal_minor", sa.BigInteger(), nullable=False),
         sa.Column("tax_minor", sa.BigInteger(), nullable=False),
         sa.Column("total_minor", sa.BigInteger(), nullable=False),
         sa.Column("currency", sa.CHAR(3), nullable=False),
-        sa.Column("status", sa.Text(), nullable=False),
+        sa.Column("status", FARE_STATUS_ENUM, nullable=False),
         sa.Column(
             "created_datetime",
             sa.DateTime(timezone=True),
@@ -792,10 +943,6 @@ def upgrade() -> None:
         ),
         sa.UniqueConstraint("ride_id", name="uq_fares_ride_id"),
         sa.CheckConstraint("total_minor >= 0", name="ck_fares_total"),
-        sa.CheckConstraint(
-            "status IN ('FINALIZED', 'ADJUSTED', 'VOIDED')",
-            name="ck_fares_status",
-        ),
         schema="pricing",
     )
     # Breaks a fare into ordered, auditable charge and adjustment line items.
@@ -808,16 +955,10 @@ def upgrade() -> None:
             sa.ForeignKey("pricing.fares.id"),
             nullable=False,
         ),
-        sa.Column("item_type", sa.Text(), nullable=False),
+        sa.Column("item_type", FARE_ITEM_TYPE_ENUM, nullable=False),
         sa.Column("amount_minor", sa.BigInteger(), nullable=False),
         sa.Column("description", sa.Text()),
         sa.Column("seq", sa.SmallInteger(), nullable=False),
-        sa.CheckConstraint(
-            "item_type IN ('BASE', 'DISTANCE', 'TIME', 'SURGE', 'POOL_DISCOUNT', "
-            "'BOOKING_FEE', 'CANCELLATION_FEE', 'WAIT_TIME', 'TAX', 'PROMO', "
-            "'ADJUSTMENT', 'ROUNDING')",
-            name="ck_fare_breakdowns_item_type",
-        ),
         sa.UniqueConstraint("fare_id", "seq", name="uq_fare_breakdowns_fare_seq"),
         schema="pricing",
     )
@@ -831,8 +972,8 @@ def upgrade() -> None:
         sa.Column("rider_id", sa.Uuid(), nullable=False),
         sa.Column("amount_minor", sa.BigInteger(), nullable=False),
         sa.Column("currency", sa.CHAR(3), nullable=False),
-        sa.Column("method", sa.Text(), nullable=False),
-        sa.Column("status", sa.Text(), nullable=False),
+        sa.Column("method", PAYMENT_METHOD_ENUM, nullable=False),
+        sa.Column("status", PAYMENT_STATUS_ENUM, nullable=False),
         sa.Column("psp", sa.Text()),
         sa.Column("psp_payment_id", sa.Text()),
         sa.Column("idempotency_key", sa.Text(), nullable=False),
@@ -850,15 +991,6 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.CheckConstraint("amount_minor >= 0", name="ck_payments_amount"),
-        sa.CheckConstraint(
-            "method IN ('CARD', 'UPI', 'WALLET', 'CASH')",
-            name="ck_payments_method",
-        ),
-        sa.CheckConstraint(
-            "status IN ('PENDING', 'AUTHORIZED', 'CAPTURED', 'FAILED', "
-            "'REFUNDED', 'PARTIALLY_REFUNDED')",
-            name="ck_payments_status",
-        ),
         sa.UniqueConstraint("idempotency_key", name="uq_payments_idempotency_key"),
         sa.UniqueConstraint("psp", "psp_payment_id", name="uq_payments_psp_payment"),
         schema="payments",
@@ -879,8 +1011,8 @@ def upgrade() -> None:
             sa.ForeignKey("payments.payments.id"),
             nullable=False,
         ),
-        sa.Column("operation", sa.Text(), nullable=False),
-        sa.Column("status", sa.Text(), nullable=False),
+        sa.Column("operation", PAYMENT_OPERATION_ENUM, nullable=False),
+        sa.Column("status", PAYMENT_ATTEMPT_STATUS_ENUM, nullable=False),
         sa.Column("error_code", sa.Text()),
         sa.Column("request_id", sa.Text(), nullable=False),
         sa.Column("latency_ms", sa.Integer()),
@@ -889,14 +1021,6 @@ def upgrade() -> None:
             sa.DateTime(timezone=True),
             server_default=sa.func.now(),
             nullable=False,
-        ),
-        sa.CheckConstraint(
-            "operation IN ('AUTHORIZE', 'CAPTURE', 'REFUND', 'VOID')",
-            name="ck_payment_attempts_operation",
-        ),
-        sa.CheckConstraint(
-            "status IN ('SUCCEEDED', 'FAILED', 'TIMEOUT')",
-            name="ck_payment_attempts_status",
         ),
         schema="payments",
     )
@@ -909,7 +1033,7 @@ def upgrade() -> None:
             sa.Identity(always=True),
             primary_key=True,
         ),
-        sa.Column("txn_id", sa.Uuid(), nullable=False),
+        sa.Column("transaction_id", sa.Uuid(), nullable=False),
         sa.Column("account", sa.Text(), nullable=False),
         sa.Column("amount_minor", sa.BigInteger(), nullable=False),
         sa.Column("currency", sa.CHAR(3), nullable=False),
@@ -941,7 +1065,7 @@ def upgrade() -> None:
         sa.Column("event_id", sa.Uuid(), nullable=False),
         sa.Column("topic", sa.Text(), nullable=False),
         sa.Column("partition_key", sa.Text(), nullable=False),
-        sa.Column("event_type", sa.Text(), nullable=False),
+        sa.Column("event_type", EVENT_TYPE_ENUM, nullable=False),
         sa.Column("payload", postgresql.JSONB(), nullable=False),
         sa.Column(
             "headers",
@@ -985,7 +1109,7 @@ def upgrade() -> None:
         sa.Column("key", sa.Text(), primary_key=True),
         sa.Column("user_id", sa.Uuid(), primary_key=True),
         sa.Column("request_hash", sa.LargeBinary(), nullable=False),
-        sa.Column("status", sa.Text(), nullable=False),
+        sa.Column("status", IDEMPOTENCY_STATUS_ENUM, nullable=False),
         sa.Column("response_code", sa.Integer()),
         sa.Column("response_body", postgresql.JSONB()),
         sa.Column(
@@ -994,20 +1118,16 @@ def upgrade() -> None:
             server_default=sa.func.now(),
             nullable=False,
         ),
-        sa.CheckConstraint(
-            "status IN ('IN_PROGRESS', 'COMPLETED')",
-            name="ck_idempotency_keys_status",
-        ),
         schema="platform",
     )
     # Persists delayed jobs such as offer and proposal expiration work.
     op.create_table(
         "scheduled_jobs",
         sa.Column("id", sa.Uuid(), primary_key=True),
-        sa.Column("job_type", sa.Text(), nullable=False),
+        sa.Column("job_type", JOB_TYPE_ENUM, nullable=False),
         sa.Column("payload", postgresql.JSONB(), nullable=False),
         sa.Column("run_datetime", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("status", sa.Text(), server_default="PENDING", nullable=False),
+        sa.Column("status", JOB_STATUS_ENUM, server_default="PENDING", nullable=False),
         sa.Column("attempts", sa.Integer(), server_default="0", nullable=False),
         schema="platform",
     )
@@ -1018,34 +1138,9 @@ def upgrade() -> None:
         schema="platform",
         postgresql_where=sa.text("status = 'PENDING'"),
     )
-    # Audits actor actions and before/after state for operational review.
-    op.create_table(
-        "audit_log",
-        sa.Column(
-            "id",
-            sa.BigInteger(),
-            sa.Identity(always=True),
-            primary_key=True,
-        ),
-        sa.Column("actor_id", sa.Uuid(), nullable=False),
-        sa.Column("action", sa.Text(), nullable=False),
-        sa.Column("entity", sa.Text(), nullable=False),
-        sa.Column("entity_id", sa.Uuid()),
-        sa.Column("before", postgresql.JSONB()),
-        sa.Column("after", postgresql.JSONB()),
-        sa.Column("ip", postgresql.INET()),
-        sa.Column(
-            "created_datetime",
-            sa.DateTime(timezone=True),
-            server_default=sa.func.now(),
-            nullable=False,
-        ),
-        schema="platform",
-    )
 
 
 def downgrade() -> None:
-    op.drop_table("audit_log", schema="platform")
     op.drop_index(
         "ix_scheduled_jobs_pending_run_datetime",
         table_name="scheduled_jobs",
@@ -1077,22 +1172,6 @@ def downgrade() -> None:
     op.drop_table("fare_quotes", schema="pricing")
     op.drop_table("rate_cards", schema="pricing")
 
-    op.drop_index(
-        "ix_driver_location_history_recorded_brin",
-        table_name="driver_location_history",
-        schema="tracking",
-    )
-    op.drop_index(
-        "ix_driver_location_history_driver_recorded",
-        table_name="driver_location_history",
-        schema="tracking",
-    )
-    op.drop_index(
-        "ix_driver_location_history_location",
-        table_name="driver_location_history",
-        schema="tracking",
-    )
-    op.drop_table("driver_location_history", schema="tracking")
     op.drop_index(
         "ix_driver_locations_available_gist",
         table_name="driver_locations",
@@ -1140,9 +1219,6 @@ def downgrade() -> None:
         "ix_drivers_city_availability", table_name="drivers", schema="drivers"
     )
     op.drop_table("drivers", schema="drivers")
-    VEHICLE_CATEGORY_ENUM.drop(op.get_bind(), checkfirst=True)
-    DRIVER_STATUS_ENUM.drop(op.get_bind(), checkfirst=True)
-
     op.drop_table("riders", schema="identity")
     op.drop_index(
         "ix_refresh_tokens_family", table_name="refresh_tokens", schema="identity"
@@ -1154,8 +1230,9 @@ def downgrade() -> None:
     )
     op.drop_table("refresh_tokens", schema="identity")
     op.drop_table("users", schema="identity")
-    USER_ROLES_ENUM.drop(op.get_bind(), checkfirst=True)
-    RIDE_TYPE_ENUM.drop(op.get_bind(), checkfirst=True)
+    bind = op.get_bind()
+    for enum_type in reversed(all_enums):
+        enum_type.drop(bind, checkfirst=True)
 
     for schema in (
         "platform",

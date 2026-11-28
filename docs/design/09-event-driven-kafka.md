@@ -183,9 +183,9 @@ Shown below are the payload-specific fields. Full JSON Schemas live in `contract
   "vehicle_id": "01933b01-...",
   "trip_version": 8,
   "stops": [
-    { "stop_id": "...", "ride_id": "01933c10-...", "kind": "DROPOFF", "seq": 3, "eta": "..." },
-    { "stop_id": "...", "ride_id": "01933c41-...", "kind": "PICKUP",  "seq": 2, "eta": "..." },
-    { "stop_id": "...", "ride_id": "01933c41-...", "kind": "DROPOFF", "seq": 4, "eta": "..." }
+    { "stop_id": "...", "ride_id": "01933c10-...", "stop_type": "DROPOFF", "stop_sequence": 3, "eta": "..." },
+    { "stop_id": "...", "ride_id": "01933c41-...", "stop_type": "PICKUP",  "stop_sequence": 2, "eta": "..." },
+    { "stop_id": "...", "ride_id": "01933c41-...", "stop_type": "DROPOFF", "stop_sequence": 4, "eta": "..." }
   ],
   "pickup_eta": "2026-11-13T10:22:00Z",
   "match_latency_ms": 1430,

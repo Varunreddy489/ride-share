@@ -23,13 +23,23 @@ applies to `planned_eta_datetime`, `effective_from_datetime`, and
 | **Object names:** `ix_` for indexes, `uq_` for unique constraints, `ck_` for checks | Names identify each object's purpose; unique indexes also use `ix_`. |
 | **`timestamptz` everywhere**, stored in UTC | Never `timestamp without time zone`. |
 | **Money as `bigint` minor units + `char(3)` currency** | Exact, fast, no `numeric` rounding surprises. |
-| **Workflow status as `text` + `CHECK` constraint**; stable roles, ride types, and categories use enums | Workflow states change more often and are easier to evolve with checks; the original stable role/type/category enums are retained. |
+| **PostgreSQL enums for finite table-specific values** | Enums enforce allowed states, types and methods; adding values requires a schema change. |
 | **`created_at`, `updated_at`, `version`** on mutable aggregates | Auditing and optimistic locking. |
 | **No cross-schema FKs** except to `identity.users(id)` | Cross-module FKs block future extraction. Integrity across modules is maintained by events + reconciliation jobs. *Within* a module, use FKs aggressively. |
 | **`geography(Point, 4326)`** for points; `geometry(LineString, 4326)` for routes | See doc 05 for the geography vs. geometry tradeoff. |
 | **Soft delete only where legally needed** (users) | Soft delete everywhere pollutes every query and every index. |
 
 ---
+
+The SQL examples below show the original text-based design. The migration now uses
+enums for finite values, including statuses, cancellation actors, stop kinds, match
+responses, payment operations, and fare items. It also limits matching algorithms to
+`insertion_v1` and `insertion_v2`, fare algorithms to `upfront_v1` and
+`segment_shapley_v1`, and location availability to `AVAILABLE` and `ON_TRIP`.
+The outbox enum uses uppercase identifiers for the event types illustrated in doc 09;
+the dotted lowercase payload names shown there require translation. Scheduled jobs use
+`EXPIRE_DRIVER_OFFER` or `EXPIRE_MATCH_PROPOSAL` and statuses `PENDING`, `RUNNING`,
+`COMPLETED`, or `FAILED`; additional values require a migration.
 
 ## 2. ER Diagram
 
@@ -195,8 +205,8 @@ erDiagram
     uuid id PK
     uuid trip_id FK
     uuid ride_id FK
-    text kind "PICKUP or DROPOFF"
-    smallint seq "unique per trip, deferrable"
+    stop_kind_enum stop_type "PICKUP or DROPOFF"
+    smallint stop_sequence "unique per trip, deferrable"
     text status
     geography location
     timestamptz planned_eta
@@ -221,7 +231,7 @@ erDiagram
     text status
     jsonb plan
     text algorithm
-    numeric score
+    numeric ride_match_score
     timestamptz expires_at
     timestamptz resolved_at
   }
@@ -506,17 +516,17 @@ CREATE TABLE rides.trip_stops (
     id            uuid PRIMARY KEY,
     trip_id       uuid NOT NULL REFERENCES rides.trips(id) ON DELETE CASCADE,
     ride_id       uuid NOT NULL REFERENCES rides.rides(id),
-    kind          text NOT NULL CHECK (kind IN ('PICKUP','DROPOFF')),
-    seq           smallint NOT NULL,
+    stop_type     rides.stop_kind_enum NOT NULL,
+    stop_sequence smallint NOT NULL,
     status        text NOT NULL DEFAULT 'PLANNED'
                   CHECK (status IN ('PLANNED','ARRIVED','COMPLETED','SKIPPED')),
     location      geography(Point, 4326) NOT NULL,
     planned_eta   timestamptz,
     arrived_at    timestamptz,
     completed_at  timestamptz,
-    UNIQUE (ride_id, kind),
-    -- seq unique per trip, deferrable so a re-sequence can swap values in one tx:
-    CONSTRAINT uq_trip_stops_trip_seq UNIQUE (trip_id, seq) DEFERRABLE INITIALLY DEFERRED
+    CONSTRAINT uq_trip_stops_ride_stop_type UNIQUE (ride_id, stop_type),
+    -- stop_sequence is deferrable so a re-sequence can swap values in one tx:
+    CONSTRAINT uq_trip_stops_trip_stop_sequence UNIQUE (trip_id, stop_sequence) DEFERRABLE INITIALLY DEFERRED
 );
 
 -- Immutable record of each realized leg between consecutive stops. The fare engine's input.
@@ -535,8 +545,8 @@ CREATE TABLE rides.trip_segments (
 CREATE INDEX ix_trip_segments_onboard_ride_ids ON rides.trip_segments USING gin (onboard_ride_ids);
 ```
 
-Why `DEFERRABLE` on `(trip_id, seq)`: inserting B between existing stops means shifting
-`seq` values. With an immediate unique constraint, `UPDATE ... SET seq = seq + 1` can collide
+Why `DEFERRABLE` on `(trip_id, stop_sequence)`: inserting B between existing stops means shifting
+`stop_sequence` values. With an immediate unique constraint, `UPDATE ... SET stop_sequence = stop_sequence + 1` can collide
 mid-statement. Deferring the check to commit time makes the re-sequence atomic.
 
 Why segments are stored rather than recomputed: the fare must be **reproducible** from
@@ -553,7 +563,7 @@ CREATE TABLE matching.ride_matches (
     status          text NOT NULL CHECK (status IN ('PENDING','ACCEPTED','DECLINED','EXPIRED','SUPERSEDED')),
     plan            jsonb NOT NULL,                -- proposed stop sequence + ETAs (snapshot)
     algorithm       text NOT NULL,                 -- 'insertion_v2', for experiments
-    score           numeric NOT NULL,
+    ride_match_score numeric NOT NULL,
     expires_at      timestamptz NOT NULL,
     resolved_at     timestamptz,
     created_at      timestamptz NOT NULL DEFAULT now()
