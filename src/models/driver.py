@@ -2,10 +2,10 @@ import uuid
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import CheckConstraint, Index, Numeric, Text, UniqueConstraint
+from sqlalchemy import Index, Numeric, Text, UniqueConstraint
 from sqlalchemy.dialects.postgresql import ENUM
 
-from src.enums import DriverApprovalStatus, DriverAvailability
+from src.enums import DriverAvailability
 from src.models.base import (
     Base,
     Mapped,
@@ -16,15 +16,11 @@ from src.models.base import (
 
 
 class Driver(Base):
-    """Driver onboarding, approval, availability, and rating information."""
+    """Driver onboarding, availability, and rating information."""
 
     __tablename__ = "drivers"
     __table_args__ = (
         UniqueConstraint("license_number", name="uq_drivers_license_number"),
-        CheckConstraint(
-            "availability = 'INACTIVE' OR status = 'APPROVED'",
-            name="ck_drivers_approved_availability",
-        ),
         Index("ix_drivers_city_availability", "city_code", "availability"),
         {"schema": "drivers"},
     )
@@ -32,15 +28,6 @@ class Driver(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     city_code: Mapped[str] = mapped_column(Text())
     license_number: Mapped[str] = mapped_column(Text())
-    status: Mapped[DriverApprovalStatus] = mapped_column(
-        ENUM(
-            DriverApprovalStatus,
-            name="driver_approval_status_enum",
-            schema="drivers",
-            create_type=False,
-        ),
-        server_default="PENDING_APPROVAL",
-    )
     availability: Mapped[DriverAvailability] = mapped_column(
         ENUM(
             DriverAvailability,

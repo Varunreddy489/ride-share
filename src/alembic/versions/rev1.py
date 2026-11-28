@@ -48,15 +48,6 @@ USER_STATUS_ENUM = postgresql.ENUM(
     schema="identity",
     create_type=False,
 )
-DRIVER_APPROVAL_STATUS_ENUM = postgresql.ENUM(
-    "PENDING_APPROVAL",
-    "APPROVED",
-    "SUSPENDED",
-    "REJECTED",
-    name="driver_approval_status_enum",
-    schema="drivers",
-    create_type=False,
-)
 TRIP_STATUS_ENUM = postgresql.ENUM(
     "DISPATCHING",
     "EN_ROUTE",
@@ -250,7 +241,6 @@ all_enums = (
     RIDE_TYPE_ENUM,
     VEHICLE_CATEGORY_ENUM,
     USER_STATUS_ENUM,
-    DRIVER_APPROVAL_STATUS_ENUM,
     TRIP_STATUS_ENUM,
     RIDE_STATUS_ENUM,
     CANCELLATION_ACTOR_ENUM,
@@ -393,7 +383,7 @@ def upgrade() -> None:
         schema="identity",
     )
 
-    # Stores driver onboarding, approval, availability, and rating information.
+    # Stores driver onboarding, availability, and rating information.
     op.create_table(
         "drivers",
         sa.Column("user_id", sa.Uuid(), primary_key=True),
@@ -419,10 +409,6 @@ def upgrade() -> None:
             nullable=False,
         ),
         sa.UniqueConstraint("license_number", name="uq_drivers_license_number"),
-        sa.CheckConstraint(
-            "availability = 'INACTIVE' OR status = 'APPROVED'",
-            name="ck_drivers_approved_availability",
-        ),
         schema="drivers",
     )
     op.create_index(

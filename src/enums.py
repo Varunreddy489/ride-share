@@ -34,13 +34,6 @@ class UserStatus(enum.StrEnum):
     DELETED = "DELETED"
 
 
-class DriverApprovalStatus(enum.StrEnum):
-    PENDING_APPROVAL = "PENDING_APPROVAL"
-    APPROVED = "APPROVED"
-    SUSPENDED = "SUSPENDED"
-    REJECTED = "REJECTED"
-
-
 class TripStatus(enum.StrEnum):
     DISPATCHING = "DISPATCHING"
     EN_ROUTE = "EN_ROUTE"
