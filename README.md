@@ -105,6 +105,14 @@ application tables and types. Databases that already applied the earlier `rev1`
 still have those objects in separate schemas and need a separate migration to move
 them; do not use the revised `rev1` downgrade against those databases.
 
+HTTP errors use RFC 9457 `application/problem+json` responses. Existing application
+exceptions and HTTP errors use `about:blank`; request validation errors include an
+`errors` list. For a specific business error, raise `ProblemError` from
+`src.api.errors` with a stable type URI, title, HTTP status, and safe detail message.
+Unhandled errors return a generic 500 response and are logged with a traceback.
+Handlers log the request method and path, but not request bodies or query strings.
+Avoid including sensitive data in exception or validation messages.
+
 The Compose file includes an `app` service, and the container entrypoint is intended
 to run Alembic migrations before starting Uvicorn. At present, a complete API startup
 is blocked because:
