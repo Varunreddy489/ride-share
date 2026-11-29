@@ -2,12 +2,15 @@ from types import ModuleType
 
 from fastapi import FastAPI
 
-from api.rest.v1 import auth
+from src.api.rest.v1 import auth
 
 
-def _register(url_prefix: str, modules: list[ModuleType], app: FastAPI) -> FastAPI:
+API_PREFIX = "/api"
+
+
+def _register(version_prefix: str, modules: list[ModuleType], app: FastAPI) -> FastAPI:
     for module in modules:
-        app.include_router(module.router, prefix=url_prefix)
+        app.include_router(module.router, prefix=f"{API_PREFIX}{version_prefix}")
     return app
 
 

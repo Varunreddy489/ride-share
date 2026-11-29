@@ -313,11 +313,10 @@ Analytics queries hit the **read replica** or a precomputed rollup table, never 
 
 | URL | Purpose |
 |---|---|
-| `GET /healthz/live` | Process is up (no dependency checks; used by the liveness probe) |
-| `GET /healthz/ready` | Can serve traffic (DB pool, Redis reachable; used by the readiness probe) |
+| `GET /health` | Single status endpoint: returns 200 `{"status":"ok"}` with no dependency checks (outside the `/api` prefix; used by probes and manual checks) |
 | `GET /metrics` | Prometheus (internal port only, not exposed through Ingress) |
 
-**Liveness must not check dependencies.** If Postgres blips and liveness fails, Kubernetes
+**The health endpoint must not check dependencies.** If Postgres blips and the probe fails, Kubernetes
 restarts *every* pod at once and turns a 5-second DB hiccup into a full outage.
 
 ---
