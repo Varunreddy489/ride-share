@@ -1,0 +1,39 @@
+import uuid
+from datetime import datetime
+from decimal import Decimal
+
+from sqlalchemy import Index, Numeric, Text, UniqueConstraint
+from sqlalchemy.dialects.postgresql import ENUM
+
+from src.enums import DriverAvailability
+from src.models.base import (
+    Base,
+    Mapped,
+    created_datetime_column,
+    mapped_column,
+    updated_datetime_column,
+)
+
+
+class Driver(Base):
+    """Driver onboarding, availability, and rating information."""
+
+    __tablename__ = "drivers"
+    __table_args__ = (
+        UniqueConstraint("license_number", name="uq_drivers_license_number"),
+        Index("ix_drivers_city_availability", "city_code", "availability"),
+    )
+
+    user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    city_code: Mapped[str] = mapped_column(Text())
+    license_number: Mapped[str] = mapped_column(Text())
+    availability: Mapped[DriverAvailability] = mapped_column(
+        ENUM(
+            DriverAvailability,
+            name="driver_status_enum",
+            create_type=False,
+        )
+    )
+    rating: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default="5.00")
+    created_datetime: Mapped[datetime] = created_datetime_column()
+    updated_datetime: Mapped[datetime] = updated_datetime_column()

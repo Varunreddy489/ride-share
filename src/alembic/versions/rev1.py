@@ -1,0 +1,1102 @@
+import sqlalchemy as sa
+from geoalchemy2 import Geography, Geometry
+from sqlalchemy.dialects import postgresql
+
+from alembic import op
+
+revision = "rev1"
+down_revision = "rev0"
+branch_labels = None
+depends_on = None
+
+USER_ROLES_ENUM = postgresql.ENUM(
+    "USER",
+    "DRIVER",
+    "ADMIN",
+    name="user_roles_enum",
+    create_type=False,
+)
+DRIVER_AVAILABILITY_ENUM = postgresql.ENUM(
+    "ACTIVE",
+    "INACTIVE",
+    name="driver_status_enum",
+    create_type=False,
+)
+RIDE_TYPE_ENUM = postgresql.ENUM(
+    "SOLO_RIDE",
+    "POOL_RIDE",
+    name="ride_type_enum",
+    create_type=False,
+)
+VEHICLE_CATEGORY_ENUM = postgresql.ENUM(
+    "HATCHBACK",
+    "SEDAN",
+    "SUV",
+    name="vehicle_category_enum",
+    create_type=False,
+)
+
+USER_STATUS_ENUM = postgresql.ENUM(
+    "ACTIVE",
+    "SUSPENDED",
+    "DELETED",
+    name="user_status_enum",
+    create_type=False,
+)
+TRIP_STATUS_ENUM = postgresql.ENUM(
+    "DISPATCHING",
+    "EN_ROUTE",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "CANCELLED",
+    name="trip_status_enum",
+    create_type=False,
+)
+RIDE_STATUS_ENUM = postgresql.ENUM(
+    "REQUESTED",
+    "MATCHING",
+    "PROPOSED",
+    "DRIVER_OFFERED",
+    "DRIVER_ASSIGNED",
+    "DRIVER_ARRIVED",
+    "IN_PROGRESS",
+    "COMPLETED",
+    "CANCELLED",
+    "NO_SHOW",
+    "NO_DRIVERS",
+    name="ride_status_enum",
+    create_type=False,
+)
+CANCELLATION_ACTOR_ENUM = postgresql.ENUM(
+    "RIDER",
+    "DRIVER",
+    "SYSTEM",
+    "ADMIN",
+    name="cancellation_actor_enum",
+    create_type=False,
+)
+STOP_KIND_ENUM = postgresql.ENUM(
+    "PICKUP", "DROPOFF", name="stop_kind_enum", create_type=False
+)
+STOP_STATUS_ENUM = postgresql.ENUM(
+    "PLANNED",
+    "ARRIVED",
+    "COMPLETED",
+    "SKIPPED",
+    name="stop_status_enum",
+    create_type=False,
+)
+MATCH_STATUS_ENUM = postgresql.ENUM(
+    "PENDING",
+    "ACCEPTED",
+    "DECLINED",
+    "EXPIRED",
+    "SUPERSEDED",
+    name="match_status_enum",
+    create_type=False,
+)
+MATCH_RESPONSE_ENUM = postgresql.ENUM(
+    "PENDING",
+    "ACCEPTED",
+    "DECLINED",
+    name="match_response_enum",
+    create_type=False,
+)
+MATCH_ALGORITHM_ENUM = postgresql.ENUM(
+    "insertion_v1",
+    "insertion_v2",
+    name="match_algorithm_enum",
+    create_type=False,
+)
+LOCATION_AVAILABILITY_ENUM = postgresql.ENUM(
+    "AVAILABLE",
+    "ON_TRIP",
+    name="location_availability_enum",
+    create_type=False,
+)
+FARE_STATUS_ENUM = postgresql.ENUM(
+    "FINALIZED",
+    "ADJUSTED",
+    "VOIDED",
+    name="fare_status_enum",
+    create_type=False,
+)
+FARE_ALGORITHM_ENUM = postgresql.ENUM(
+    "upfront_v1",
+    "segment_shapley_v1",
+    name="fare_algorithm_enum",
+    create_type=False,
+)
+FARE_ITEM_TYPE_ENUM = postgresql.ENUM(
+    "BASE",
+    "DISTANCE",
+    "TIME",
+    "SURGE",
+    "POOL_DISCOUNT",
+    "BOOKING_FEE",
+    "CANCELLATION_FEE",
+    "WAIT_TIME",
+    "TAX",
+    "PROMO",
+    "ADJUSTMENT",
+    "ROUNDING",
+    name="fare_item_type_enum",
+    create_type=False,
+)
+PAYMENT_METHOD_ENUM = postgresql.ENUM(
+    "CARD",
+    "UPI",
+    "WALLET",
+    "CASH",
+    name="payment_method_enum",
+    create_type=False,
+)
+PAYMENT_STATUS_ENUM = postgresql.ENUM(
+    "PENDING",
+    "AUTHORIZED",
+    "CAPTURED",
+    "FAILED",
+    "REFUNDED",
+    "PARTIALLY_REFUNDED",
+    name="payment_status_enum",
+    create_type=False,
+)
+PAYMENT_OPERATION_ENUM = postgresql.ENUM(
+    "AUTHORIZE",
+    "CAPTURE",
+    "REFUND",
+    "VOID",
+    name="payment_operation_enum",
+    create_type=False,
+)
+PAYMENT_ATTEMPT_STATUS_ENUM = postgresql.ENUM(
+    "SUCCEEDED",
+    "FAILED",
+    "TIMEOUT",
+    name="payment_attempt_status_enum",
+    create_type=False,
+)
+IDEMPOTENCY_STATUS_ENUM = postgresql.ENUM(
+    "IN_PROGRESS",
+    "COMPLETED",
+    name="idempotency_status_enum",
+    create_type=False,
+)
+EVENT_TYPE_ENUM = postgresql.ENUM(
+    "RIDE_REQUESTED",
+    "RIDE_MATCHED",
+    "RIDE_ACCEPTED",
+    "RIDE_STARTED",
+    "RIDE_COMPLETED",
+    "DRIVER_LOCATION_UPDATED",
+    "FARE_CALCULATED",
+    "PAYMENT_COMPLETED",
+    "NOTIFICATION_CREATED",
+    "MATCH_PROPOSED",
+    name="event_type_enum",
+    create_type=False,
+)
+JOB_TYPE_ENUM = postgresql.ENUM(
+    "EXPIRE_DRIVER_OFFER",
+    "EXPIRE_MATCH_PROPOSAL",
+    name="job_type_enum",
+    create_type=False,
+)
+JOB_STATUS_ENUM = postgresql.ENUM(
+    "PENDING",
+    "RUNNING",
+    "COMPLETED",
+    "FAILED",
+    name="job_status_enum",
+    create_type=False,
+)
+
+all_enums = (
+    USER_ROLES_ENUM,
+    DRIVER_AVAILABILITY_ENUM,
+    RIDE_TYPE_ENUM,
+    VEHICLE_CATEGORY_ENUM,
+    USER_STATUS_ENUM,
+    TRIP_STATUS_ENUM,
+    RIDE_STATUS_ENUM,
+    CANCELLATION_ACTOR_ENUM,
+    STOP_KIND_ENUM,
+    STOP_STATUS_ENUM,
+    MATCH_STATUS_ENUM,
+    MATCH_RESPONSE_ENUM,
+    MATCH_ALGORITHM_ENUM,
+    LOCATION_AVAILABILITY_ENUM,
+    FARE_STATUS_ENUM,
+    FARE_ALGORITHM_ENUM,
+    FARE_ITEM_TYPE_ENUM,
+    PAYMENT_METHOD_ENUM,
+    PAYMENT_STATUS_ENUM,
+    PAYMENT_OPERATION_ENUM,
+    PAYMENT_ATTEMPT_STATUS_ENUM,
+    IDEMPOTENCY_STATUS_ENUM,
+    EVENT_TYPE_ENUM,
+    JOB_TYPE_ENUM,
+    JOB_STATUS_ENUM,
+)
+
+
+def upgrade() -> None:
+    op.execute("CREATE EXTENSION IF NOT EXISTS citext")
+    op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
+    op.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")
+
+    bind = op.get_bind()
+    for enum_type in all_enums:
+        enum_type.create(bind)
+
+    # Stores user identity, contact details, account role, and lifecycle state.
+    op.create_table(
+        "users",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("email", postgresql.CITEXT()),
+        sa.Column("phone_number", sa.Text()),
+        sa.Column("password_hash", sa.Text()),
+        sa.Column("full_name", sa.Text(), nullable=False),
+        sa.Column("role", USER_ROLES_ENUM, nullable=False),
+        sa.Column(
+            "status",
+            USER_STATUS_ENUM,
+            server_default="ACTIVE",
+            nullable=False,
+        ),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.UniqueConstraint("email", name="uq_users_email"),
+        sa.UniqueConstraint("phone_number", name="uq_users_phone_number"),
+        sa.CheckConstraint(
+            "email IS NOT NULL OR phone_number IS NOT NULL",
+            name="ck_users_contact",
+        ),
+    )
+    # Stores refresh-token hashes and rotation/revocation metadata.
+    op.create_table(
+        "refresh_tokens",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "user_id",
+            sa.Uuid(),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("family_id", sa.Uuid(), nullable=False),
+        sa.Column("token_hash", sa.LargeBinary(), nullable=False),
+        sa.Column("expires_datetime", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("revoked_datetime", sa.DateTime(timezone=True)),
+        sa.Column("replaced_by", sa.Uuid()),
+        sa.Column("user_agent", sa.Text()),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+    )
+    op.create_index(
+        "ix_refresh_tokens_active_user",
+        "refresh_tokens",
+        ["user_id"],
+        postgresql_where=sa.text("revoked_datetime IS NULL"),
+    )
+    op.create_index(
+        "ix_refresh_tokens_family",
+        "refresh_tokens",
+        ["family_id"],
+    )
+    # Holds rider-specific ratings and preferences for an identity.
+    op.create_table(
+        "riders",
+        sa.Column(
+            "user_id",
+            sa.Uuid(),
+            sa.ForeignKey("users.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column(
+            "rating",
+            sa.Numeric(3, 2),
+            server_default="5.00",
+            nullable=False,
+        ),
+        sa.Column("rating_count", sa.Integer(), server_default="0", nullable=False),
+        sa.Column(
+            "preferences",
+            postgresql.JSONB(),
+            server_default=sa.text("'{}'::jsonb"),
+            nullable=False,
+        ),
+        sa.CheckConstraint("rating BETWEEN 1 AND 5", name="ck_riders_rating"),
+    )
+
+    # Stores driver onboarding, availability, and rating information.
+    op.create_table(
+        "drivers",
+        sa.Column("user_id", sa.Uuid(), primary_key=True),
+        sa.Column("city_code", sa.Text(), nullable=False),
+        sa.Column("license_number", sa.Text(), nullable=False),
+        sa.Column("availability", DRIVER_AVAILABILITY_ENUM, nullable=False),
+        sa.Column(
+            "rating",
+            sa.Numeric(3, 2),
+            server_default="5.00",
+            nullable=False,
+        ),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.UniqueConstraint("license_number", name="uq_drivers_license_number"),
+    )
+    op.create_index(
+        "ix_drivers_city_availability",
+        "drivers",
+        ["city_code", "availability"],
+    )
+    # Stores each driver's vehicle details and active-vehicle selection.
+    op.create_table(
+        "vehicles",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "driver_id",
+            sa.Uuid(),
+            sa.ForeignKey("drivers.user_id"),
+            nullable=False,
+        ),
+        sa.Column("number_plate", sa.Text(), nullable=False),
+        sa.Column("make", sa.Text(), nullable=False),
+        sa.Column("model", sa.Text(), nullable=False),
+        sa.Column("seats", sa.SmallInteger(), server_default="4", nullable=False),
+        sa.Column("category", VEHICLE_CATEGORY_ENUM, nullable=False),
+        sa.Column("is_active", sa.Boolean(), server_default=sa.false(), nullable=False),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.UniqueConstraint("number_plate", name="uq_vehicles_number_plate"),
+        sa.CheckConstraint("seats BETWEEN 1 AND 8", name="ck_vehicles_seats"),
+    )
+    op.create_index(
+        "ix_one_active_vehicle_per_driver",
+        "vehicles",
+        ["driver_id"],
+        unique=True,
+        postgresql_where=sa.text("is_active"),
+    )
+
+    # Represents a driver's solo or pooled trip, route, capacity, and current state.
+    op.create_table(
+        "trips",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("driver_id", sa.Uuid(), nullable=False),
+        sa.Column("vehicle_id", sa.Uuid(), nullable=False),
+        sa.Column("city_code", sa.Text(), nullable=False),
+        sa.Column("mode", RIDE_TYPE_ENUM, nullable=False),
+        sa.Column("status", TRIP_STATUS_ENUM, nullable=False),
+        sa.Column("capacity", sa.SmallInteger(), nullable=False),
+        sa.Column(
+            "accepts_insertions",
+            sa.Boolean(),
+            server_default=sa.false(),
+            nullable=False,
+        ),
+        sa.Column(
+            "planned_route", Geometry("LINESTRING", srid=4326, spatial_index=False)
+        ),
+        sa.Column("version", sa.Integer(), server_default="0", nullable=False),
+        sa.Column("started_datetime", sa.DateTime(timezone=True)),
+        sa.Column("completed_datetime", sa.DateTime(timezone=True)),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.CheckConstraint("capacity BETWEEN 1 AND 8", name="ck_trips_capacity"),
+    )
+    op.create_index(
+        "ix_trips_planned_route",
+        "trips",
+        ["planned_route"],
+        postgresql_using="gist",
+    )
+    op.create_index(
+        "ix_one_active_trip_per_driver",
+        "trips",
+        ["driver_id"],
+        unique=True,
+        postgresql_where=sa.text(
+            "status IN ('DISPATCHING', 'EN_ROUTE', 'IN_PROGRESS')"
+        ),
+    )
+    op.create_index(
+        "ix_trips_open_pool_route_gist",
+        "trips",
+        ["planned_route"],
+        postgresql_using="gist",
+        postgresql_where=sa.text("mode = 'POOL_RIDE' AND accepts_insertions"),
+    )
+    op.execute(
+        "CREATE VIEW shared_rides AS SELECT * FROM trips WHERE mode = 'POOL_RIDE'"
+    )
+    # Represents each rider's requested journey, locations, and matching lifecycle.
+    op.create_table(
+        "rides",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("rider_id", sa.Uuid(), nullable=False),
+        sa.Column("trip_id", sa.Uuid(), sa.ForeignKey("trips.id")),
+        sa.Column("quote_id", sa.Uuid(), nullable=False),
+        sa.Column("city_code", sa.Text(), nullable=False),
+        sa.Column("product", RIDE_TYPE_ENUM, nullable=False),
+        sa.Column("seats", sa.SmallInteger(), server_default="1", nullable=False),
+        sa.Column("status", RIDE_STATUS_ENUM, nullable=False),
+        sa.Column(
+            "pickup", Geography("POINT", srid=4326, spatial_index=False), nullable=False
+        ),
+        sa.Column(
+            "dropoff",
+            Geography("POINT", srid=4326, spatial_index=False),
+            nullable=False,
+        ),
+        sa.Column("pickup_h3_r9", sa.Text(), nullable=False),
+        sa.Column("solo_distance_m", sa.Integer(), nullable=False),
+        sa.Column("solo_duration_s", sa.Integer(), nullable=False),
+        sa.Column("max_pickup_datetime", sa.DateTime(timezone=True)),
+        sa.Column("max_dropoff_datetime", sa.DateTime(timezone=True)),
+        sa.Column("cancelled_by", CANCELLATION_ACTOR_ENUM),
+        sa.Column("cancel_reason", sa.Text()),
+        sa.Column(
+            "requested_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column("picked_up_datetime", sa.DateTime(timezone=True)),
+        sa.Column("dropped_off_datetime", sa.DateTime(timezone=True)),
+        sa.Column("version", sa.Integer(), server_default="0", nullable=False),
+        sa.Column(
+            "updated_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.CheckConstraint("seats BETWEEN 1 AND 2", name="ck_rides_seats"),
+        sa.CheckConstraint(
+            "NOT ST_Equals(pickup::geometry, dropoff::geometry)",
+            name="ck_rides_distinct_endpoints",
+        ),
+    )
+    op.create_index("ix_rides_pickup", "rides", ["pickup"], postgresql_using="gist")
+    op.create_index(
+        "ix_rides_dropoff",
+        "rides",
+        ["dropoff"],
+        postgresql_using="gist",
+    )
+    op.create_index(
+        "ix_one_active_ride_per_rider",
+        "rides",
+        ["rider_id"],
+        unique=True,
+        postgresql_where=sa.text(
+            "status NOT IN ('COMPLETED', 'CANCELLED', 'NO_SHOW', 'NO_DRIVERS')"
+        ),
+    )
+    op.create_index(
+        "ix_rides_rider_history",
+        "rides",
+        ["rider_id", sa.text("requested_datetime DESC")],
+    )
+    op.create_index("ix_rides_trip", "rides", ["trip_id"])
+    op.create_index(
+        "ix_rides_matching_pickup_gist",
+        "rides",
+        ["pickup"],
+        postgresql_using="gist",
+        postgresql_where=sa.text("status = 'MATCHING'"),
+    )
+    # Defines the ordered pickup and dropoff stops planned for a trip.
+    op.create_table(
+        "trip_stops",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "trip_id",
+            sa.Uuid(),
+            sa.ForeignKey("trips.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column(
+            "ride_id",
+            sa.Uuid(),
+            sa.ForeignKey("rides.id"),
+            nullable=False,
+        ),
+        sa.Column("stop_type", STOP_KIND_ENUM, nullable=False),
+        sa.Column("stop_sequence", sa.SmallInteger(), nullable=False),
+        sa.Column("status", STOP_STATUS_ENUM, server_default="PLANNED", nullable=False),
+        sa.Column(
+            "location",
+            Geography("POINT", srid=4326, spatial_index=False),
+            nullable=False,
+        ),
+        sa.Column("planned_eta_datetime", sa.DateTime(timezone=True)),
+        sa.Column("arrived_datetime", sa.DateTime(timezone=True)),
+        sa.Column("completed_datetime", sa.DateTime(timezone=True)),
+        sa.UniqueConstraint(
+            "ride_id", "stop_type", name="uq_trip_stops_ride_stop_type"
+        ),
+        sa.UniqueConstraint(
+            "trip_id",
+            "stop_sequence",
+            name="uq_trip_stops_trip_stop_sequence",
+            deferrable=True,
+            initially="DEFERRED",
+        ),
+    )
+    op.create_index(
+        "ix_trip_stops_location",
+        "trip_stops",
+        ["location"],
+        postgresql_using="gist",
+    )
+    # Records each realized trip leg, its measurements, path, and onboard riders.
+    op.create_table(
+        "trip_segments",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "trip_id",
+            sa.Uuid(),
+            sa.ForeignKey("trips.id"),
+            nullable=False,
+        ),
+        sa.Column("seq", sa.SmallInteger(), nullable=False),
+        sa.Column("from_stop_id", sa.Uuid()),
+        sa.Column(
+            "to_stop_id",
+            sa.Uuid(),
+            sa.ForeignKey("trip_stops.id"),
+            nullable=False,
+        ),
+        sa.Column("distance_m", sa.Integer(), nullable=False),
+        sa.Column("duration_s", sa.Integer(), nullable=False),
+        sa.Column(
+            "onboard_ride_ids",
+            postgresql.ARRAY(sa.Uuid()),
+            nullable=False,
+        ),
+        sa.Column("path", Geometry("LINESTRING", srid=4326, spatial_index=False)),
+        sa.CheckConstraint("distance_m >= 0", name="ck_trip_segments_distance"),
+        sa.CheckConstraint("duration_s >= 0", name="ck_trip_segments_duration"),
+        sa.UniqueConstraint("trip_id", "seq", name="uq_trip_segments_trip_seq"),
+    )
+    op.create_index(
+        "ix_trip_segments_path",
+        "trip_segments",
+        ["path"],
+        postgresql_using="gist",
+    )
+    op.create_index(
+        "ix_trip_segments_onboard_ride_ids",
+        "trip_segments",
+        ["onboard_ride_ids"],
+        postgresql_using="gin",
+    )
+
+    # Stores ride-matching proposals with their plans and resolution deadlines.
+    op.create_table(
+        "ride_matches",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("trip_id", sa.Uuid()),
+        sa.Column("status", MATCH_STATUS_ENUM, nullable=False),
+        sa.Column("plan", postgresql.JSONB(), nullable=False),
+        sa.Column("algorithm", MATCH_ALGORITHM_ENUM, nullable=False),
+        sa.Column("ride_match_score", sa.Numeric(), nullable=False),
+        sa.Column("expires_datetime", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("resolved_datetime", sa.DateTime(timezone=True)),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+    )
+    op.create_index(
+        "ix_pending_matches_expiry",
+        "ride_matches",
+        ["expires_datetime"],
+        postgresql_where=sa.text("status = 'PENDING'"),
+    )
+    # Records each ride's response and pricing impact within a matching proposal.
+    op.create_table(
+        "ride_match_participants",
+        sa.Column(
+            "match_id",
+            sa.Uuid(),
+            sa.ForeignKey("ride_matches.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column("ride_id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "response", MATCH_RESPONSE_ENUM, server_default="PENDING", nullable=False
+        ),
+        sa.Column("savings_minor", sa.BigInteger(), nullable=False),
+        sa.Column("added_duration_s", sa.Integer(), nullable=False),
+        sa.Column("responded_datetime", sa.DateTime(timezone=True)),
+        sa.CheckConstraint(
+            "savings_minor >= 0",
+            name="ck_ride_match_participants_savings",
+        ),
+        sa.CheckConstraint(
+            "added_duration_s >= 0",
+            name="ck_ride_match_participants_duration",
+        ),
+    )
+    # Prevents a ride from being included in multiple pending proposals at once.
+    op.create_table(
+        "ride_proposal_lock",
+        sa.Column("ride_id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "match_id",
+            sa.Uuid(),
+            sa.ForeignKey("ride_matches.id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+    )
+
+    # Holds each driver's latest location for dispatch and operational queries.
+    op.create_table(
+        "driver_locations",
+        sa.Column("driver_id", sa.Uuid(), primary_key=True),
+        sa.Column("city_code", sa.Text(), nullable=False),
+        sa.Column(
+            "location",
+            Geography("POINT", srid=4326, spatial_index=False),
+            nullable=False,
+        ),
+        sa.Column("heading_deg", sa.SmallInteger()),
+        sa.Column("speed_mps", sa.REAL()),
+        sa.Column("accuracy_m", sa.REAL()),
+        sa.Column("availability", LOCATION_AVAILABILITY_ENUM, nullable=False),
+        sa.Column("recorded_datetime", sa.DateTime(timezone=True), nullable=False),
+        sa.Column(
+            "received_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.CheckConstraint(
+            "heading_deg IS NULL OR heading_deg BETWEEN 0 AND 359",
+            name="ck_driver_locations_heading",
+        ),
+        postgresql_with={"fillfactor": "70"},
+    )
+    op.create_index(
+        "ix_driver_locations_location",
+        "driver_locations",
+        ["location"],
+        postgresql_using="gist",
+    )
+
+    # Defines versioned city/product pricing and prevents overlapping effective periods.
+    op.create_table(
+        "rate_cards",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("city_code", sa.Text(), nullable=False),
+        sa.Column("product", RIDE_TYPE_ENUM, nullable=False),
+        sa.Column("vehicle_category", VEHICLE_CATEGORY_ENUM, nullable=False),
+        sa.Column("version", sa.Integer(), nullable=False),
+        sa.Column("base_minor", sa.BigInteger(), nullable=False),
+        sa.Column("per_km_minor", sa.BigInteger(), nullable=False),
+        sa.Column("per_min_minor", sa.BigInteger(), nullable=False),
+        sa.Column("minimum_minor", sa.BigInteger(), nullable=False),
+        sa.Column("booking_fee_minor", sa.BigInteger(), nullable=False),
+        sa.Column(
+            "pool_discount_bps",
+            sa.Integer(),
+            server_default="0",
+            nullable=False,
+        ),
+        sa.Column("tax_bps", sa.Integer(), server_default="500", nullable=False),
+        sa.Column(
+            "effective_from_datetime", sa.DateTime(timezone=True), nullable=False
+        ),
+        sa.Column("effective_to_datetime", sa.DateTime(timezone=True)),
+        sa.CheckConstraint(
+            "pool_discount_bps BETWEEN 0 AND 9000",
+            name="ck_rate_cards_pool_discount",
+        ),
+        sa.UniqueConstraint(
+            "city_code",
+            "product",
+            "vehicle_category",
+            "version",
+            name="uq_rate_cards_version",
+        ),
+        postgresql.ExcludeConstraint(
+            ("city_code", "="),
+            ("product", "="),
+            ("vehicle_category", "="),
+            (
+                sa.text("tstzrange(effective_from_datetime, effective_to_datetime)"),
+                "&&",
+            ),
+            using="gist",
+            name="no_overlap",
+        ),
+    )
+    # Captures a rider's estimated fare and the route/pricing snapshot used.
+    op.create_table(
+        "fare_quotes",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("rider_id", sa.Uuid(), nullable=False),
+        sa.Column("city_code", sa.Text(), nullable=False),
+        sa.Column(
+            "rate_card_id",
+            sa.Uuid(),
+            sa.ForeignKey("rate_cards.id"),
+            nullable=False,
+        ),
+        sa.Column(
+            "pickup", Geography("POINT", srid=4326, spatial_index=False), nullable=False
+        ),
+        sa.Column(
+            "dropoff",
+            Geography("POINT", srid=4326, spatial_index=False),
+            nullable=False,
+        ),
+        sa.Column("route_distance_m", sa.Integer(), nullable=False),
+        sa.Column("route_duration_s", sa.Integer(), nullable=False),
+        sa.Column("route_polyline", sa.Text(), nullable=False),
+        sa.Column("surge_multiplier", sa.Numeric(4, 2), nullable=False),
+        sa.Column("solo_total_minor", sa.BigInteger(), nullable=False),
+        sa.Column("pool_total_minor", sa.BigInteger()),
+        sa.Column(
+            "currency",
+            sa.CHAR(3),
+            server_default="INR",
+            nullable=False,
+        ),
+        sa.Column("expires_datetime", sa.DateTime(timezone=True), nullable=False),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.CheckConstraint(
+            "surge_multiplier >= 1",
+            name="ck_fare_quotes_surge_multiplier",
+        ),
+    )
+    op.create_index(
+        "ix_fare_quotes_pickup",
+        "fare_quotes",
+        ["pickup"],
+        postgresql_using="gist",
+    )
+    op.create_index(
+        "ix_fare_quotes_dropoff",
+        "fare_quotes",
+        ["dropoff"],
+        postgresql_using="gist",
+    )
+    op.create_index(
+        "ix_fare_quotes_expires_datetime",
+        "fare_quotes",
+        ["expires_datetime"],
+    )
+    # Stores the finalized fare totals and calculation inputs for a ride.
+    op.create_table(
+        "fares",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("ride_id", sa.Uuid(), nullable=False),
+        sa.Column("trip_id", sa.Uuid(), nullable=False),
+        sa.Column("quote_id", sa.Uuid(), nullable=False),
+        sa.Column("algorithm", FARE_ALGORITHM_ENUM, nullable=False),
+        sa.Column("algorithm_inputs", postgresql.JSONB(), nullable=False),
+        sa.Column("subtotal_minor", sa.BigInteger(), nullable=False),
+        sa.Column("tax_minor", sa.BigInteger(), nullable=False),
+        sa.Column("total_minor", sa.BigInteger(), nullable=False),
+        sa.Column("currency", sa.CHAR(3), nullable=False),
+        sa.Column("status", FARE_STATUS_ENUM, nullable=False),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.UniqueConstraint("ride_id", name="uq_fares_ride_id"),
+        sa.CheckConstraint("total_minor >= 0", name="ck_fares_total"),
+    )
+    # Breaks a fare into ordered, auditable charge and adjustment line items.
+    op.create_table(
+        "fare_breakdowns",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "fare_id",
+            sa.Uuid(),
+            sa.ForeignKey("fares.id"),
+            nullable=False,
+        ),
+        sa.Column("item_type", FARE_ITEM_TYPE_ENUM, nullable=False),
+        sa.Column("amount_minor", sa.BigInteger(), nullable=False),
+        sa.Column("description", sa.Text()),
+        sa.Column("seq", sa.SmallInteger(), nullable=False),
+        sa.UniqueConstraint("fare_id", "seq", name="uq_fare_breakdowns_fare_seq"),
+    )
+
+    # Tracks payment state, provider references, and idempotent payment requests.
+    op.create_table(
+        "payments",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("fare_id", sa.Uuid(), nullable=False),
+        sa.Column("ride_id", sa.Uuid(), nullable=False),
+        sa.Column("rider_id", sa.Uuid(), nullable=False),
+        sa.Column("amount_minor", sa.BigInteger(), nullable=False),
+        sa.Column("currency", sa.CHAR(3), nullable=False),
+        sa.Column("method", PAYMENT_METHOD_ENUM, nullable=False),
+        sa.Column("status", PAYMENT_STATUS_ENUM, nullable=False),
+        sa.Column("psp", sa.Text()),
+        sa.Column("psp_payment_id", sa.Text()),
+        sa.Column("idempotency_key", sa.Text(), nullable=False),
+        sa.Column("version", sa.Integer(), server_default="0", nullable=False),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column(
+            "updated_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.CheckConstraint("amount_minor >= 0", name="ck_payments_amount"),
+        sa.UniqueConstraint("idempotency_key", name="uq_payments_idempotency_key"),
+        sa.UniqueConstraint("psp", "psp_payment_id", name="uq_payments_psp_payment"),
+    )
+    op.create_index(
+        "ix_payments_rider_history",
+        "payments",
+        ["rider_id", sa.text("created_datetime DESC")],
+    )
+    # Records individual authorization, capture, refund, and void attempts.
+    op.create_table(
+        "payment_attempts",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "payment_id",
+            sa.Uuid(),
+            sa.ForeignKey("payments.id"),
+            nullable=False,
+        ),
+        sa.Column("operation", PAYMENT_OPERATION_ENUM, nullable=False),
+        sa.Column("status", PAYMENT_ATTEMPT_STATUS_ENUM, nullable=False),
+        sa.Column("error_code", sa.Text()),
+        sa.Column("request_id", sa.Text(), nullable=False),
+        sa.Column("latency_ms", sa.Integer()),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+    )
+    # Provides an append-only double-entry record of money movements.
+    op.create_table(
+        "ledger_entries",
+        sa.Column(
+            "id",
+            sa.BigInteger(),
+            sa.Identity(always=True),
+            primary_key=True,
+        ),
+        sa.Column("transaction_id", sa.Uuid(), nullable=False),
+        sa.Column("account", sa.Text(), nullable=False),
+        sa.Column("amount_minor", sa.BigInteger(), nullable=False),
+        sa.Column("currency", sa.CHAR(3), nullable=False),
+        sa.Column("ride_id", sa.Uuid()),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+    )
+    op.create_index(
+        "ix_ledger_entries_account_created",
+        "ledger_entries",
+        ["account", "created_datetime"],
+    )
+
+    # Persists events transactionally until they are published to the event bus.
+    op.create_table(
+        "outbox",
+        sa.Column(
+            "id",
+            sa.BigInteger(),
+            sa.Identity(always=True),
+            primary_key=True,
+        ),
+        sa.Column("event_id", sa.Uuid(), nullable=False),
+        sa.Column("topic", sa.Text(), nullable=False),
+        sa.Column("partition_key", sa.Text(), nullable=False),
+        sa.Column("event_type", EVENT_TYPE_ENUM, nullable=False),
+        sa.Column("payload", postgresql.JSONB(), nullable=False),
+        sa.Column(
+            "headers",
+            postgresql.JSONB(),
+            server_default=sa.text("'{}'::jsonb"),
+            nullable=False,
+        ),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+        sa.Column("published_datetime", sa.DateTime(timezone=True)),
+        sa.UniqueConstraint("event_id", name="uq_outbox_event_id"),
+    )
+    op.create_index(
+        "ix_outbox_unpublished",
+        "outbox",
+        ["id"],
+        postgresql_where=sa.text("published_datetime IS NULL"),
+    )
+    # Deduplicates events already processed by each consumer group.
+    op.create_table(
+        "processed_events",
+        sa.Column("consumer_group", sa.Text(), primary_key=True),
+        sa.Column("event_id", sa.Uuid(), primary_key=True),
+        sa.Column(
+            "processed_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+    )
+    # Stores HTTP idempotency keys and their cached response for each user.
+    op.create_table(
+        "idempotency_keys",
+        sa.Column("key", sa.Text(), primary_key=True),
+        sa.Column("user_id", sa.Uuid(), primary_key=True),
+        sa.Column("request_hash", sa.LargeBinary(), nullable=False),
+        sa.Column("status", IDEMPOTENCY_STATUS_ENUM, nullable=False),
+        sa.Column("response_code", sa.Integer()),
+        sa.Column("response_body", postgresql.JSONB()),
+        sa.Column(
+            "created_datetime",
+            sa.DateTime(timezone=True),
+            server_default=sa.func.now(),
+            nullable=False,
+        ),
+    )
+    # Persists delayed jobs such as offer and proposal expiration work.
+    op.create_table(
+        "scheduled_jobs",
+        sa.Column("id", sa.Uuid(), primary_key=True),
+        sa.Column("job_type", JOB_TYPE_ENUM, nullable=False),
+        sa.Column("payload", postgresql.JSONB(), nullable=False),
+        sa.Column("run_datetime", sa.DateTime(timezone=True), nullable=False),
+        sa.Column("status", JOB_STATUS_ENUM, server_default="PENDING", nullable=False),
+        sa.Column("attempts", sa.Integer(), server_default="0", nullable=False),
+    )
+    op.create_index(
+        "ix_scheduled_jobs_pending_run_datetime",
+        "scheduled_jobs",
+        ["run_datetime"],
+        postgresql_where=sa.text("status = 'PENDING'"),
+    )
+
+
+def downgrade() -> None:
+    op.drop_index("ix_scheduled_jobs_pending_run_datetime", table_name="scheduled_jobs")
+    op.drop_table("scheduled_jobs")
+    op.drop_table("idempotency_keys")
+    op.drop_table("processed_events")
+    op.drop_index("ix_outbox_unpublished", table_name="outbox")
+    op.drop_table("outbox")
+
+    op.drop_index("ix_ledger_entries_account_created", table_name="ledger_entries")
+    op.drop_table("ledger_entries")
+    op.drop_table("payment_attempts")
+    op.drop_index("ix_payments_rider_history", table_name="payments")
+    op.drop_table("payments")
+
+    op.drop_table("fare_breakdowns")
+    op.drop_table("fares")
+    op.drop_index("ix_fare_quotes_expires_datetime", table_name="fare_quotes")
+    op.drop_index("ix_fare_quotes_dropoff", table_name="fare_quotes")
+    op.drop_index("ix_fare_quotes_pickup", table_name="fare_quotes")
+    op.drop_table("fare_quotes")
+    op.drop_table("rate_cards")
+
+    op.drop_index("ix_driver_locations_location", table_name="driver_locations")
+    op.drop_table("driver_locations")
+
+    op.drop_table("ride_proposal_lock")
+    op.drop_table("ride_match_participants")
+    op.drop_index("ix_pending_matches_expiry", table_name="ride_matches")
+    op.drop_table("ride_matches")
+
+    op.drop_index("ix_trip_segments_onboard_ride_ids", table_name="trip_segments")
+    op.drop_index("ix_trip_segments_path", table_name="trip_segments")
+    op.drop_table("trip_segments")
+    op.drop_index("ix_trip_stops_location", table_name="trip_stops")
+    op.drop_table("trip_stops")
+    op.drop_index("ix_rides_matching_pickup_gist", table_name="rides")
+    op.drop_index("ix_rides_trip", table_name="rides")
+    op.drop_index("ix_rides_rider_history", table_name="rides")
+    op.drop_index("ix_one_active_ride_per_rider", table_name="rides")
+    op.drop_index("ix_rides_dropoff", table_name="rides")
+    op.drop_index("ix_rides_pickup", table_name="rides")
+    op.drop_table("rides")
+    op.execute("DROP VIEW shared_rides")
+    op.drop_index("ix_trips_open_pool_route_gist", table_name="trips")
+    op.drop_index("ix_one_active_trip_per_driver", table_name="trips")
+    op.drop_index("ix_trips_planned_route", table_name="trips")
+    op.drop_table("trips")
+
+    op.drop_index("ix_one_active_vehicle_per_driver", table_name="vehicles")
+    op.drop_table("vehicles")
+    op.drop_index("ix_drivers_city_availability", table_name="drivers")
+    op.drop_table("drivers")
+    op.drop_table("riders")
+    op.drop_index("ix_refresh_tokens_family", table_name="refresh_tokens")
+    op.drop_index("ix_refresh_tokens_active_user", table_name="refresh_tokens")
+    op.drop_table("refresh_tokens")
+    op.drop_table("users")
+    bind = op.get_bind()
+    for enum_type in reversed(all_enums):
+        enum_type.drop(bind, checkfirst=True)

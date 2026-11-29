@@ -23,7 +23,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: ride_app
+    container_name: ride-app
     environment:
       PG_HOST: postgres
       DB_PORT: "5432"
@@ -36,6 +36,8 @@ services:
         condition: service_healthy
     ports:
       - "${APP_PORT:-8000}:8000"
+    volumes:
+      - ./src:/app/src
 
 volumes:
   postgres_data:

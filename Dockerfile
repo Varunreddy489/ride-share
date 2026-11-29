@@ -58,8 +58,6 @@ COPY --chown=10001:10001 src/ /app/src
 
 COPY --chown=10001:10001 alembic.ini /app/alembic.ini
 
-COPY --chown=10001:10001 src/alembic/ /app/alembic
-
 USER 10001:10001
 
 EXPOSE 8000
