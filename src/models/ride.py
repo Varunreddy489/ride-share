@@ -51,20 +51,19 @@ class Ride(Base):
             postgresql_using="gist",
             postgresql_where=text("status = 'MATCHING'"),
         ),
-        {"schema": "rides"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     rider_id: Mapped[uuid.UUID]
-    trip_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("rides.trips.id"))
+    trip_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("trips.id"))
     quote_id: Mapped[uuid.UUID]
     city_code: Mapped[str] = mapped_column(Text())
     product: Mapped[RideType] = mapped_column(
-        ENUM(RideType, name="ride_type_enum", schema="rides", create_type=False)
+        ENUM(RideType, name="ride_type_enum", create_type=False)
     )
     seats: Mapped[int] = mapped_column(SmallInteger(), server_default="1")
     status: Mapped[RideStatus] = mapped_column(
-        ENUM(RideStatus, name="ride_status_enum", schema="rides", create_type=False)
+        ENUM(RideStatus, name="ride_status_enum", create_type=False)
     )
     pickup: Mapped[WKBElement] = mapped_column(
         Geography("POINT", srid=4326, spatial_index=False)
@@ -85,7 +84,6 @@ class Ride(Base):
         ENUM(
             CancellationActor,
             name="cancellation_actor_enum",
-            schema="rides",
             create_type=False,
         )
     )

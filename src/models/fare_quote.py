@@ -28,13 +28,12 @@ class FareQuote(Base):
         Index("ix_fare_quotes_pickup", "pickup", postgresql_using="gist"),
         Index("ix_fare_quotes_dropoff", "dropoff", postgresql_using="gist"),
         Index("ix_fare_quotes_expires_datetime", "expires_datetime"),
-        {"schema": "pricing"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     rider_id: Mapped[uuid.UUID]
     city_code: Mapped[str] = mapped_column(Text())
-    rate_card_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("pricing.rate_cards.id"))
+    rate_card_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rate_cards.id"))
     pickup: Mapped[WKBElement] = mapped_column(
         Geography("POINT", srid=4326, spatial_index=False)
     )

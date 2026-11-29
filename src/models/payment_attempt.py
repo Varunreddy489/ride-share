@@ -12,15 +12,13 @@ class PaymentAttempt(Base):
     """Individual authorization, capture, refund, and void attempts."""
 
     __tablename__ = "payment_attempts"
-    __table_args__ = {"schema": "payments"}
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    payment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("payments.payments.id"))
+    payment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("payments.id"))
     operation: Mapped[PaymentOperation] = mapped_column(
         ENUM(
             PaymentOperation,
             name="payment_operation_enum",
-            schema="payments",
             create_type=False,
         )
     )
@@ -28,7 +26,6 @@ class PaymentAttempt(Base):
         ENUM(
             PaymentAttemptStatus,
             name="payment_attempt_status_enum",
-            schema="payments",
             create_type=False,
         )
     )

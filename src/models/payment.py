@@ -31,7 +31,6 @@ class Payment(Base):
         UniqueConstraint("idempotency_key", name="uq_payments_idempotency_key"),
         UniqueConstraint("psp", "psp_payment_id", name="uq_payments_psp_payment"),
         Index("ix_payments_rider_history", "rider_id", text("created_datetime DESC")),
-        {"schema": "payments"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -44,7 +43,6 @@ class Payment(Base):
         ENUM(
             PaymentMethod,
             name="payment_method_enum",
-            schema="payments",
             create_type=False,
         )
     )
@@ -52,7 +50,6 @@ class Payment(Base):
         ENUM(
             PaymentStatus,
             name="payment_status_enum",
-            schema="payments",
             create_type=False,
         )
     )

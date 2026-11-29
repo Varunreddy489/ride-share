@@ -12,7 +12,6 @@ class LedgerEntry(Base):
     __tablename__ = "ledger_entries"
     __table_args__ = (
         Index("ix_ledger_entries_account_created", "account", "created_datetime"),
-        {"schema": "payments"},
     )
 
     id: Mapped[int] = mapped_column(

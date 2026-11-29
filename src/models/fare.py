@@ -16,7 +16,6 @@ class Fare(Base):
     __table_args__ = (
         UniqueConstraint("ride_id", name="uq_fares_ride_id"),
         CheckConstraint("total_minor >= 0", name="ck_fares_total"),
-        {"schema": "pricing"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -27,7 +26,6 @@ class Fare(Base):
         ENUM(
             FareAlgorithm,
             name="fare_algorithm_enum",
-            schema="pricing",
             create_type=False,
             values_callable=lambda members: [item.value for item in members],
         )
@@ -38,6 +36,6 @@ class Fare(Base):
     total_minor: Mapped[int] = mapped_column(BigInteger())
     currency: Mapped[str] = mapped_column(CHAR(3))
     status: Mapped[FareStatus] = mapped_column(
-        ENUM(FareStatus, name="fare_status_enum", schema="pricing", create_type=False)
+        ENUM(FareStatus, name="fare_status_enum", create_type=False)
     )
     created_datetime: Mapped[datetime] = created_datetime_column()

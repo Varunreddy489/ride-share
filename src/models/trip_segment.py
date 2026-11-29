@@ -28,14 +28,13 @@ class TripSegment(Base):
             "onboard_ride_ids",
             postgresql_using="gin",
         ),
-        {"schema": "rides"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    trip_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rides.trips.id"))
+    trip_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trips.id"))
     seq: Mapped[int] = mapped_column(SmallInteger())
     from_stop_id: Mapped[uuid.UUID | None]
-    to_stop_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rides.trip_stops.id"))
+    to_stop_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("trip_stops.id"))
     distance_m: Mapped[int]
     duration_s: Mapped[int]
     onboard_ride_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(Uuid()))

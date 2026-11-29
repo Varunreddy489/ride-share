@@ -29,20 +29,19 @@ class TripStop(Base):
             initially="DEFERRED",
         ),
         Index("ix_trip_stops_location", "location", postgresql_using="gist"),
-        {"schema": "rides"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     trip_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("rides.trips.id", ondelete="CASCADE")
+        ForeignKey("trips.id", ondelete="CASCADE")
     )
-    ride_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rides.rides.id"))
+    ride_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("rides.id"))
     stop_type: Mapped[StopType] = mapped_column(
-        ENUM(StopType, name="stop_kind_enum", schema="rides", create_type=False)
+        ENUM(StopType, name="stop_kind_enum", create_type=False)
     )
     stop_sequence: Mapped[int] = mapped_column(SmallInteger())
     status: Mapped[StopStatus] = mapped_column(
-        ENUM(StopStatus, name="stop_status_enum", schema="rides", create_type=False),
+        ENUM(StopStatus, name="stop_status_enum", create_type=False),
         server_default="PLANNED",
     )
     location: Mapped[WKBElement] = mapped_column(

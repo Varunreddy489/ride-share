@@ -24,7 +24,6 @@ class User(Base):
         CheckConstraint(
             "email IS NOT NULL OR phone_number IS NOT NULL", name="ck_users_contact"
         ),
-        {"schema": "identity"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -33,10 +32,10 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(Text())
     full_name: Mapped[str] = mapped_column(Text())
     role: Mapped[UserRole] = mapped_column(
-        ENUM(UserRole, name="user_roles_enum", schema="identity", create_type=False)
+        ENUM(UserRole, name="user_roles_enum", create_type=False)
     )
     status: Mapped[UserStatus] = mapped_column(
-        ENUM(UserStatus, name="user_status_enum", schema="identity", create_type=False),
+        ENUM(UserStatus, name="user_status_enum", create_type=False),
         server_default="ACTIVE",
     )
     created_datetime: Mapped[datetime] = created_datetime_column()

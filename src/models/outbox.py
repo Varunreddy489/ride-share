@@ -28,7 +28,6 @@ class Outbox(Base):
             "id",
             postgresql_where=text("published_datetime IS NULL"),
         ),
-        {"schema": "platform"},
     )
 
     id: Mapped[int] = mapped_column(
@@ -41,7 +40,6 @@ class Outbox(Base):
         ENUM(
             EventType,
             name="event_type_enum",
-            schema="platform",
             create_type=False,
             values_callable=lambda members: [item.value for item in members],
         )

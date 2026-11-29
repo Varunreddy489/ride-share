@@ -42,19 +42,17 @@ class RateCard(Base):
             using="gist",
             name="no_overlap",
         ),
-        {"schema": "pricing"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     city_code: Mapped[str] = mapped_column(Text())
     product: Mapped[RideType] = mapped_column(
-        ENUM(RideType, name="ride_type_enum", schema="rides", create_type=False)
+        ENUM(RideType, name="ride_type_enum", create_type=False)
     )
     vehicle_category: Mapped[VehicleCategory] = mapped_column(
         ENUM(
             VehicleCategory,
             name="vehicle_category_enum",
-            schema="drivers",
             create_type=False,
         )
     )

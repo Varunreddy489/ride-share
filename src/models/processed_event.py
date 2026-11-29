@@ -10,7 +10,6 @@ class ProcessedEvent(Base):
     """Events already processed by each consumer group, for deduplication."""
 
     __tablename__ = "processed_events"
-    __table_args__ = {"schema": "platform"}
 
     consumer_group: Mapped[str] = mapped_column(Text(), primary_key=True)
     event_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)

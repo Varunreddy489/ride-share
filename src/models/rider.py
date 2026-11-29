@@ -14,11 +14,10 @@ class Rider(Base):
     __tablename__ = "riders"
     __table_args__ = (
         CheckConstraint("rating BETWEEN 1 AND 5", name="ck_riders_rating"),
-        {"schema": "identity"},
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("identity.users.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
     )
     rating: Mapped[Decimal] = mapped_column(Numeric(3, 2), server_default="5.00")
     rating_count: Mapped[int] = mapped_column(server_default="0")

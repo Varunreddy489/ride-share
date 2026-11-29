@@ -19,7 +19,7 @@ class DriverLocation(Base):
             name="ck_driver_locations_heading",
         ),
         Index("ix_driver_locations_location", "location", postgresql_using="gist"),
-        {"schema": "tracking", "postgresql_with": {"fillfactor": "70"}},
+        {"postgresql_with": {"fillfactor": "70"}},
     )
 
     driver_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
@@ -34,7 +34,6 @@ class DriverLocation(Base):
         ENUM(
             LocationAvailability,
             name="location_availability_enum",
-            schema="tracking",
             create_type=False,
         )
     )

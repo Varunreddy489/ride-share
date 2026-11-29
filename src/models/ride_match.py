@@ -20,22 +20,18 @@ class RideMatch(Base):
             "expires_datetime",
             postgresql_where=text("status = 'PENDING'"),
         ),
-        {"schema": "matching"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     trip_id: Mapped[uuid.UUID | None]
     status: Mapped[MatchStatus] = mapped_column(
-        ENUM(
-            MatchStatus, name="match_status_enum", schema="matching", create_type=False
-        )
+        ENUM(MatchStatus, name="match_status_enum", create_type=False)
     )
     plan: Mapped[dict[str, Any]] = mapped_column(JSONB())
     algorithm: Mapped[MatchAlgorithm] = mapped_column(
         ENUM(
             MatchAlgorithm,
             name="match_algorithm_enum",
-            schema="matching",
             create_type=False,
             values_callable=lambda members: [item.value for item in members],
         )

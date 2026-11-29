@@ -30,11 +30,10 @@ class Vehicle(Base):
             unique=True,
             postgresql_where=text("is_active"),
         ),
-        {"schema": "drivers"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    driver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("drivers.drivers.user_id"))
+    driver_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("drivers.user_id"))
     number_plate: Mapped[str] = mapped_column(Text())
     make: Mapped[str] = mapped_column(Text())
     model: Mapped[str] = mapped_column(Text())
@@ -43,7 +42,6 @@ class Vehicle(Base):
         ENUM(
             VehicleCategory,
             name="vehicle_category_enum",
-            schema="drivers",
             create_type=False,
         )
     )

@@ -19,18 +19,16 @@ class RideMatchParticipant(Base):
         CheckConstraint(
             "added_duration_s >= 0", name="ck_ride_match_participants_duration"
         ),
-        {"schema": "matching"},
     )
 
     match_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("matching.ride_matches.id", ondelete="CASCADE"), primary_key=True
+        ForeignKey("ride_matches.id", ondelete="CASCADE"), primary_key=True
     )
     ride_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
     response: Mapped[MatchResponse] = mapped_column(
         ENUM(
             MatchResponse,
             name="match_response_enum",
-            schema="matching",
             create_type=False,
         ),
         server_default="PENDING",

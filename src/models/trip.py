@@ -36,7 +36,6 @@ class Trip(Base):
             postgresql_using="gist",
             postgresql_where=text("mode = 'POOL_RIDE' AND accepts_insertions"),
         ),
-        {"schema": "rides"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
@@ -44,10 +43,10 @@ class Trip(Base):
     vehicle_id: Mapped[uuid.UUID]
     city_code: Mapped[str] = mapped_column(Text())
     mode: Mapped[RideType] = mapped_column(
-        ENUM(RideType, name="ride_type_enum", schema="rides", create_type=False)
+        ENUM(RideType, name="ride_type_enum", create_type=False)
     )
     status: Mapped[TripStatus] = mapped_column(
-        ENUM(TripStatus, name="trip_status_enum", schema="rides", create_type=False)
+        ENUM(TripStatus, name="trip_status_enum", create_type=False)
     )
     capacity: Mapped[int] = mapped_column(SmallInteger())
     accepts_insertions: Mapped[bool] = mapped_column(server_default=false())

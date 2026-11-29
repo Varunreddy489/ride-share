@@ -22,7 +22,6 @@ class Driver(Base):
     __table_args__ = (
         UniqueConstraint("license_number", name="uq_drivers_license_number"),
         Index("ix_drivers_city_availability", "city_code", "availability"),
-        {"schema": "drivers"},
     )
 
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
@@ -32,7 +31,6 @@ class Driver(Base):
         ENUM(
             DriverAvailability,
             name="driver_status_enum",
-            schema="drivers",
             create_type=False,
         )
     )

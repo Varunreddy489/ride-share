@@ -17,12 +17,11 @@ class RefreshToken(Base):
             postgresql_where=text("revoked_datetime IS NULL"),
         ),
         Index("ix_refresh_tokens_family", "family_id"),
-        {"schema": "identity"},
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     user_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("identity.users.id", ondelete="CASCADE")
+        ForeignKey("users.id", ondelete="CASCADE")
     )
     family_id: Mapped[uuid.UUID]
     token_hash: Mapped[bytes] = mapped_column(LargeBinary())

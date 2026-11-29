@@ -13,7 +13,6 @@ class IdempotencyKey(Base):
     """HTTP idempotency keys and their cached response for each user."""
 
     __tablename__ = "idempotency_keys"
-    __table_args__ = {"schema": "platform"}
 
     key: Mapped[str] = mapped_column(Text(), primary_key=True)
     user_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
@@ -22,7 +21,6 @@ class IdempotencyKey(Base):
         ENUM(
             IdempotencyStatus,
             name="idempotency_status_enum",
-            schema="platform",
             create_type=False,
         )
     )

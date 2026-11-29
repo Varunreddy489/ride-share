@@ -100,6 +100,11 @@ permanently removes the database data stored by this Compose project.
 
 ## Running the API and migrations
 
+Fresh databases use the default PostgreSQL schema (normally `public`) for the
+application tables and types. Databases that already applied the earlier `rev1`
+still have those objects in separate schemas and need a separate migration to move
+them; do not use the revised `rev1` downgrade against those databases.
+
 The Compose file includes an `app` service, and the container entrypoint is intended
 to run Alembic migrations before starting Uvicorn. At present, a complete API startup
 is blocked because:
