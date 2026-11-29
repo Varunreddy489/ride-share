@@ -83,6 +83,10 @@ and publishes PostgreSQL on port `5432`. The defaults can be changed through `.e
 | `DB_NAME` | `ride_share` | Database name |
 | `APP_PORT` | `8000` | Host port reserved for the planned API container |
 
+The application and migration scripts use these same database variables. In Compose,
+the app connects to the `postgres` service on container port `5432`; `DB_PORT` above
+controls the database port published on the host.
+
 Check that PostgreSQL is accepting connections:
 
 ```bash

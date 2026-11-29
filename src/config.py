@@ -26,10 +26,10 @@ class Settings(BaseSettings):
     )
 
     # Database
-    postgres_user: str = "postgres"
-    postgres_password: str = "postgresdb"
-    postgres_db: str = "ride_share"
-    db_host: str = "localhost"
+    pg_user: str = "postgres"
+    pg_password: str = "postgresdb"
+    pg_host: str = "localhost"
+    db_name: str = "ride_share"
     db_port: int = 5432
 
     # Google Maps
@@ -51,7 +51,7 @@ class Settings(BaseSettings):
 
     @property
     def database_url(self) -> str:
-        return f"postgresql+psycopg://{self.postgres_user}:{self.postgres_password}@{self.db_host}:{self.db_port}/{self.postgres_db}"
+        return f"postgresql+psycopg://{self.pg_user}:{self.pg_password}@{self.pg_host}:{self.db_port}/{self.db_name}"
 
     @property
     def google_maps_settings(self) -> GoogleMapsSettings:

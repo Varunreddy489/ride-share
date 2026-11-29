@@ -35,9 +35,9 @@ async def ensure_database_connection() -> None:
     This function can be called at application startup to verify the connection.
     """
     db_details = {
-        "host": settings.db_host,
+        "host": settings.pg_host,
         "port": settings.db_port,
-        "database": settings.postgres_db,
+        "database": settings.db_name,
     }
     try:
         async with engine.begin():
