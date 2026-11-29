@@ -15,10 +15,10 @@ infrastructure/migration scaffolding; it is not yet a complete, runnable API.
   matching, fares, reliability, and operations.
 - Docker Compose can start the PostGIS database.
 - Python dependencies, database setup helpers, and Alembic migration files are present.
-- The application entry point (`src.app:app`) has not been implemented yet.
-- Alembic's `sqlalchemy.url` is still a placeholder, and the current migration has
-  unresolved schema issues. The application container and migrations are therefore
-  not ready for a complete out-of-the-box startup.
+- The application entry point (`src.app:app`) exists and exposes `GET /health`.
+- Alembic builds its database URL from the `PG_*`/`DB_*` environment variables, and
+  the current migration has unresolved schema issues. The application container and
+  migrations are therefore not ready for a complete out-of-the-box startup.
 
 Start with the database-only setup below. Do not treat the planned services in the
 design docs as implemented features.
@@ -83,6 +83,10 @@ and publishes PostgreSQL on port `5432`. The defaults can be changed through `.e
 | `DB_NAME` | `ride_share` | Database name |
 | `APP_PORT` | `8000` | Host port reserved for the planned API container |
 
+The application and migration scripts use these same database variables. In Compose,
+the app connects to the `postgres` service on container port `5432`; `DB_PORT` above
+controls the database port published on the host.
+
 Check that PostgreSQL is accepting connections:
 
 ```bash
@@ -105,19 +109,60 @@ application tables and types. Databases that already applied the earlier `rev1`
 still have those objects in separate schemas and need a separate migration to move
 them; do not use the revised `rev1` downgrade against those databases.
 
-The Compose file includes an `app` service, and the container entrypoint is intended
-to run Alembic migrations before starting Uvicorn. At present, a complete API startup
-is blocked because:
+## API endpoints
 
-1. `src.app:app` does not exist yet.
-2. `alembic.ini` still contains a placeholder database URL; `src/alembic/env.py` reads
-   that URL rather than constructing one from the Compose environment variables.
-3. The current migration has a contact check referring to `phone_e164`, while its
-   user table defines `phone_number`.
+| Endpoint | Purpose |
+|---|---|
+| `GET /health` | Returns `200 {"status": "ok"}`. It confirms the app is responding; it does not check the database. |
+| `/api/v1/...` | Versioned API routes. The `/api` prefix is `API_PREFIX` in `src/api/rest/register.py` and applies to every version. |
 
-Until these are resolved, use `docker compose up -d postgres` rather than
-`docker compose up --build` and do not rely on the app container to create or migrate
-the database.
+With the default Compose mapping, check the app with `curl http://localhost:8000/health`.
+
+## Error responses
+
+Errors use RFC 9457 `application/problem+json` and always include a `code` member
+for clients to branch on:
+
+```json
+{
+  "type": "urn:rideshare:problem:invalid-state-transition",
+  "title": "Conflict",
+  "status": 409,
+  "detail": "Ride is already completed.",
+  "code": "INVALID_STATE_TRANSITION"
+}
+```
+
+Raise the exceptions in `src/exceptions.py`; each has a default `code` and accepts a
+more specific one:
+
+| Exception | Status | Default `code` |
+|---|---|---|
+| `DuplicateResourceException` | 409 | `DUPLICATE_RESOURCE` |
+| `InvalidStateTransitionError` (status changes that are not allowed) | 409 | `INVALID_STATE_TRANSITION` |
+| `ResourceNotFoundException` | 404 | `RESOURCE_NOT_FOUND` |
+| `ValidationException` | 422 | `VALIDATION_ERROR` |
+
+For example, `raise InvalidStateTransitionError("Quote expired.", code="QUOTE_EXPIRED")`.
+The `type` is derived from the code. Other HTTP errors use `type` `about:blank` and a
+code derived from the status, such as `NOT_FOUND`. Request validation errors return
+422 with `VALIDATION_ERROR` and an `errors` list. Unhandled errors return a generic
+500 with `INTERNAL_SERVER_ERROR` and are logged with a traceback. Handlers log the
+request method and path, but not request bodies or query strings. Avoid including
+sensitive data in exception messages.
+
+The Compose file includes an `app` service. Its entrypoint creates the database if
+needed, runs `alembic upgrade head`, then starts Uvicorn on container port 8000
+(published as `APP_PORT`, default `8000`):
+
+```bash
+docker compose up -d --build
+docker compose logs app
+curl http://localhost:8000/health
+```
+
+Only `/health` and error handling are implemented so far; the `auth` router has no
+endpoints yet.
 
 ## Repository layout
 
