@@ -30,6 +30,8 @@ services:
       PG_USER: ${PG_USER:-postgres}
       PG_PASSWORD: ${PG_PASSWORD:-postgresdb}
       DB_NAME: ${DB_NAME:-ride_share}
+      JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY:-}
+      JWT_PUBLIC_KEY: ${JWT_PUBLIC_KEY:-}
       SERVICE_MODE: RUN
     depends_on:
       postgres:

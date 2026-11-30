@@ -88,7 +88,10 @@ def register_error_handlers(app: FastAPI) -> None:
                 "title": "Request validation failed",
                 "status": 422,
                 "errors": [
-                    {"location": list(error["loc"]), "detail": error["msg"]}
+                    {
+                        "location": list(error["loc"]),
+                        "detail": error["msg"].removeprefix("Value error, "),
+                    }
                     for error in exc.errors()
                 ],
             },

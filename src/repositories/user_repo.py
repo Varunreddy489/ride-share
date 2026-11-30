@@ -1,8 +1,10 @@
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
-from src.models.user import User
+import uuid
 
-from src.schemas.user import UserRegister, UserResponse
+from sqlalchemy import select
+from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from src.models.user import User
 
 
 class UserRepository:
@@ -10,23 +12,37 @@ class UserRepository:
         """Initialize the repository with a database session."""
         self.session = session
 
-    async def create_user(self, payload: UserRegister) -> UserResponse:
-        """Persist a user and return its validated response."""
-        # Logic to create a new user in the database
-        user_data = payload.model_dump()
+    async def create_user(self, user: User) -> User | None:
+        """Insert a user unless a unique constraint conflicts."""
+        statement = (
+            insert(User)
+            .values(
+                email=user.email,
+                phone_number=user.phone_number,
+                password_hash=user.password_hash,
+                full_name=user.full_name,
+                role=user.role,
+            )
+            .on_conflict_do_nothing()
+            .returning(User)
+        )
+        result = await self.session.execute(statement)
+        return result.scalar_one_or_none()
 
-        user = User(**user_data)
-
-        self.session.add(user)
-        await self.session.flush()
-        await self.session.refresh(user)
-
-        response = UserResponse.model_validate(user)
-        await self.session.commit()
-        return response
+    async def get_user_by_id(self, user_id: uuid.UUID) -> User | None:
+        """Find a user by ID or return None."""
+        result = await self.session.execute(select(User).where(User.id == user_id))
+        return result.scalar_one_or_none()
 
     async def get_user_by_email(self, email: str) -> User | None:
         """Find a user by email or return None."""
         result = await self.session.execute(select(User).where(User.email == email))
 
+        return result.scalar_one_or_none()
+
+    async def get_user_by_phone_number(self, phone_number: str) -> User | None:
+        """Find a user by phone number or return None."""
+        result = await self.session.execute(
+            select(User).where(User.phone_number == phone_number)
+        )
         return result.scalar_one_or_none()

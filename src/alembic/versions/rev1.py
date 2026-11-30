@@ -12,7 +12,6 @@ depends_on = None
 USER_ROLES_ENUM = postgresql.ENUM(
     "USER",
     "DRIVER",
-    "ADMIN",
     name="user_roles_enum",
     create_type=False,
 )

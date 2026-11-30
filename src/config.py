@@ -1,6 +1,7 @@
 import os
 from functools import lru_cache
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -37,10 +38,16 @@ class Settings(BaseSettings):
     # Google Maps
     google_maps_api_key: str | None = os.environ.get("GOOGLE_MAPS_KEY")
 
-    # JWT (optional, for future auth if needed)
-    jwt_secret: str | None = None
-    jwt_algorithm: str = "HS256"
-    jwt_expire_minutes: int = 30
+    # JWT (ES256 key pair as PEM; `\n` escapes are accepted for single-line values)
+    jwt_private_key: SecretStr | None = None
+    jwt_public_key: SecretStr | None = None
+    jwt_key_id: str = "dev-1"
+    jwt_issuer: str = "https://auth.rideshare.dev"
+    jwt_audience: str = "rideshare-api"
+    jwt_leeway_seconds: int = 30
+    access_token_expire_minutes: int = 15
+    refresh_token_expire_days: int = 30
+    refresh_token_absolute_days: int = 90
 
     # App
     app_name: str = "FastAPI Starter"
