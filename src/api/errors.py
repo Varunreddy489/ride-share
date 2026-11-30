@@ -12,6 +12,7 @@ logger = logging.getLogger("uvicorn.error")
 
 class ProblemError(HTTPException):
     def __init__(self, *, type: str, title: str, status: int, detail: str) -> None:
+        """Initialize an HTTP problem with its type, title, status, and detail."""
         if not 400 <= status <= 599:
             raise ValueError("ProblemError status must be between 400 and 599")
         super().__init__(status_code=status, detail=detail)
@@ -20,8 +21,11 @@ class ProblemError(HTTPException):
 
 
 def register_error_handlers(app: FastAPI) -> None:
+    """Register problem-detail handlers for HTTP and application errors."""
+
     @app.exception_handler(HTTPException)
     async def http_error_handler(request: Request, exc: HTTPException) -> Response:
+        """Return an HTTP error as a problem detail when a body is allowed."""
         if exc.status_code >= 500:
             logger.error(
                 "HTTP error: method=%s path=%s status=%s",
@@ -70,6 +74,7 @@ def register_error_handlers(app: FastAPI) -> None:
     async def validation_handler(
         request: Request, exc: RequestValidationError
     ) -> JSONResponse:
+        """Return request validation errors as a problem detail."""
         logger.info(
             "Request validation failed: method=%s path=%s status=422",
             request.method,
@@ -93,6 +98,7 @@ def register_error_handlers(app: FastAPI) -> None:
     async def unexpected_error_handler(
         request: Request, exc: Exception
     ) -> JSONResponse:
+        """Log an unhandled exception and return a generic server error."""
         logger.error(
             "Unhandled request error: method=%s path=%s",
             request.method,

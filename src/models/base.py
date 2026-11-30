@@ -9,12 +9,14 @@ class Base(DeclarativeBase):
 
 
 def created_datetime_column() -> MappedColumn[datetime]:
+    """Create a timestamp column defaulting to the current database time."""
     return mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
 
 def updated_datetime_column() -> MappedColumn[datetime]:
+    """Create a timestamp column updated on changes."""
     return mapped_column(
         DateTime(timezone=True),
         server_default=func.now(),

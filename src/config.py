@@ -11,12 +11,14 @@ class GoogleMapsSettings:
 
     @property
     def google_maps_base_url(self) -> str:
+        """Return the configured Google Maps API base URL."""
         return os.environ.get(
             "GOOGLE_MAPS_BASE_API", "https://maps.googleapis.com/maps/api"
         )
 
     @property
     def maps_timeout(self) -> int:
+        """Return the configured Google Maps timeout."""
         return int(os.environ.get("MAPS_TIMEOUT", "10"))
 
 
@@ -46,18 +48,22 @@ class Settings(BaseSettings):
 
     @property
     def redis_url(self) -> str:
+        """Build the Redis connection URL from settings."""
         auth = f":{self.redis_password}@" if self.redis_password else ""
         return f"redis://{auth}{self.redis_host}:{self.redis_port}/{self.redis_db}"
 
     @property
     def database_url(self) -> str:
+        """Build the PostgreSQL connection URL from settings."""
         return f"postgresql+psycopg://{self.pg_user}:{self.pg_password}@{self.pg_host}:{self.db_port}/{self.db_name}"
 
     @property
     def google_maps_settings(self) -> GoogleMapsSettings:
+        """Return the Google Maps settings."""
         return GoogleMapsSettings()
 
 
 @lru_cache
 def get_settings() -> Settings:
+    """Return the cached application settings."""
     return Settings()

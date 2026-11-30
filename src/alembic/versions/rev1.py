@@ -241,6 +241,7 @@ all_enums = (
 
 
 def upgrade() -> None:
+    """Create the initial application database objects."""
     op.execute("CREATE EXTENSION IF NOT EXISTS citext")
     op.execute("CREATE EXTENSION IF NOT EXISTS postgis")
     op.execute("CREATE EXTENSION IF NOT EXISTS btree_gist")
@@ -1041,6 +1042,7 @@ def upgrade() -> None:
 
 
 def downgrade() -> None:
+    """Remove the application database objects created by this revision."""
     op.drop_index("ix_scheduled_jobs_pending_run_datetime", table_name="scheduled_jobs")
     op.drop_table("scheduled_jobs")
     op.drop_table("idempotency_keys")
