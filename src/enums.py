@@ -4,7 +4,11 @@ import enum
 class UserRole(enum.StrEnum):
     USER = "USER"
     DRIVER = "DRIVER"
-    ADMIN = "ADMIN"
+
+
+class Permission(enum.StrEnum):
+    RIDE_READ_OWN = "ride:read:own"
+    TRIP_OPERATE_OWN = "trip:operate:own"
 
 
 class DriverAvailability(enum.StrEnum):

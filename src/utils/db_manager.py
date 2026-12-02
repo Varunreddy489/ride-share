@@ -18,7 +18,8 @@ async_session_factory = async_sessionmaker(
 logger = logging.getLogger(__name__)
 
 
-async def get_db() -> AsyncGenerator[AsyncSession, None]:
+async def get_db_session() -> AsyncGenerator[AsyncSession, None]:
+    """Yield a database session and manage its transaction and cleanup."""
     async with async_session_factory() as session:
         try:
             yield session
@@ -30,10 +31,7 @@ async def get_db() -> AsyncGenerator[AsyncSession, None]:
 
 
 async def ensure_database_connection() -> None:
-    """
-    Ensure that the database connection is established.
-    This function can be called at application startup to verify the connection.
-    """
+    """Check the database connection at startup and log the result."""
     db_details = {
         "host": settings.pg_host,
         "port": settings.db_port,

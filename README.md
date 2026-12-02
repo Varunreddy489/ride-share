@@ -114,9 +114,112 @@ them; do not use the revised `rev1` downgrade against those databases.
 | Endpoint | Purpose |
 |---|---|
 | `GET /health` | Returns `200 {"status": "ok"}`. It confirms the app is responding; it does not check the database. |
+| `POST /api/v1/user` | Register a user (email, phone, password and name are validated; see below). |
+| `POST /api/v1/auth/login` | Verify email and password and return an access and refresh token. |
+| `POST /api/v1/auth/refresh` | Rotate a refresh token and return a new token pair. |
+| `POST /api/v1/auth/logout` | Revoke the session a refresh token belongs to (`204`). |
+| `GET /api/v1/auth/me` | Return the profile of the authenticated user (bearer token). |
 | `/api/v1/...` | Versioned API routes. The `/api` prefix is `API_PREFIX` in `src/api/rest/register.py` and applies to every version. |
 
 With the default Compose mapping, check the app with `curl http://localhost:8000/health`.
+
+## Authentication
+
+Login returns an ES256-signed access JWT (15 minutes) and a signed refresh JWT
+(30 days sliding, 90 days absolute), following the
+[security design](docs/design/14-security.md):
+
+```json
+{
+  "access_token": "eyJ...",
+  "refresh_token": "eyJ...",
+  "token_type": "Bearer",
+  "expires_in": 900,
+  "refresh_expires_in": 2592000
+}
+```
+
+- Access tokens carry `iss`, `aud`, `sub`, `roles`, `typ`, `jti`, `iat` and `exp`. Verification pins
+  the algorithm, issuer and audience and requires `typ`, so a refresh token cannot be used
+  as an access token.
+- Only the SHA-256 hash of each refresh token is stored (`refresh_tokens`). Every
+  `/auth/refresh` revokes the presented token and issues a replacement in the same
+  chain (the tokens issued for one login session). Presenting an already-revoked
+  token revokes the whole chain and returns `401`; `/auth/logout` revokes it too.
+- Unknown email, wrong password and over-long passwords all return the same `401`.
+  Accounts that are not `ACTIVE` get `403`.
+
+Install the signing dependency and create a key pair once (the keys are secrets;
+`.env` is gitignored):
+
+```bash
+poetry add 'pyjwt[crypto]'
+python scripts/gen_jwt_keys.py >> .env
+```
+
+`JWT_PRIVATE_KEY` and `JWT_PUBLIC_KEY` are passed to the app container by
+`docker-compose.yml`. Optional settings: `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_KEY_ID`,
+`ACCESS_TOKEN_EXPIRE_MINUTES`, `REFRESH_TOKEN_EXPIRE_DAYS`, `REFRESH_TOKEN_ABSOLUTE_DAYS`
+and `JWT_LEEWAY_SECONDS`. Rebuild the image after adding the dependency.
+
+### Getting the current user and protecting routes
+
+There is no auth middleware. Routes declare what they need with the dependencies in
+`src/api/deps.py`, so public routes (`/health`, registration, login, refresh) need nothing
+extra. The caller comes from the verified access token, so no database lookup is needed:
+
+```python
+from src.api.deps import CurrentAuthenticatedUser, require_permission, require_roles
+from src.enums import Permission
+
+@router.get("/rides")
+async def my_rides(authenticated_user: CurrentAuthenticatedUser, session=Depends(get_db_session)):
+    # authenticated_user.user_id and authenticated_user.role come from the token
+    return await RideController(session).list_for_rider(authenticated_user.user_id)
+
+@router.get("/driver/trips", dependencies=[Depends(require_roles(UserRole.DRIVER))])
+async def driver_trips(): ...
+
+@router.get("/rider/rides", dependencies=[Depends(require_permission(Permission.RIDE_READ_OWN))])
+async def rider_rides(): ...
+```
+
+A missing, malformed, expired or wrong-type token returns `401` with
+`WWW-Authenticate: Bearer`; a valid token without the required role or permission returns
+`403`. For ownership, filter by `authenticated_user.user_id` in the query (for example
+`WHERE rider_id = :user_id`) and return `404` for another user's resource, rather than
+checking after loading it.
+
+Roles and permission names are defined in `src/enums.py`; their mapping is in
+`src/schemas/auth.py`:
+
+| Role | Permissions |
+|---|---|
+| `USER` (rider) | `ride:read:own` |
+| `DRIVER` | `trip:operate:own` |
+
+The revised `rev1` creates the account role enum without `ADMIN` on fresh databases.
+It does not change databases where `rev1` was already applied or convert existing
+admin users. Previously issued admin access tokens are rejected.
+Access tokens are verified without a database lookup, so a suspended user keeps access until the token
+expires (15 minutes); `GET /auth/me`, login and refresh do check that the account is active.
+
+### Registration and login validation
+
+Invalid input returns `422` with an `errors` list. Registration rejects unknown fields and
+applies these rules:
+
+| Field | Rule |
+|---|---|
+| `email` | Valid address, at most 254 characters; trimmed and lowercased. |
+| `phone_number` | International E.164 format (`+` then 8 to 15 digits, no leading zero); spaces, hyphens, dots and brackets are removed. |
+| `password_hash` | The plaintext password: 10 or more characters, at most 72 bytes (bcrypt limit), with at least one letter and one digit. |
+| `full_name` | Trimmed, 1 to 100 characters. |
+| `role` | `USER` or `DRIVER` (defaults to `USER`). |
+
+An email or phone number that is already registered returns `409`. Login validates the email
+format and that the password is 1 to 128 characters, but does not apply the registration
+password policy.
 
 ## Error responses
 
@@ -161,8 +264,8 @@ docker compose logs app
 curl http://localhost:8000/health
 ```
 
-Only `/health` and error handling are implemented so far; the `auth` router has no
-endpoints yet.
+Only `/health`, user registration, token authentication and error handling are
+implemented so far.
 
 ## Repository layout
 
