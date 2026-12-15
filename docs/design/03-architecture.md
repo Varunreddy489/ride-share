@@ -3,10 +3,64 @@
 
 > Covers prompt section 5 plus deliverables: high-level architecture, sequence diagrams,
 > repository structure.
+>
+> **Two architectures are described here, on purpose.** §1.1 describes a proposed low-cost deployment profile for the
+> ~$12 VPS (Docker Compose: `caddy` + `app` + `postgres`). §1 is the **target/learning**
+> architecture (Kafka, Redis, OSRM, observability, Kubernetes), which you build behind adapters and run
+> on a local **kind** cluster. The same codebase with profile-specific configuration is a design
+> goal; neither profile should be read as a description of the current runtime.
 
 ---
 
-## 1. High-Level Architecture (target state)
+## 1.1 Proposed low-cost deployment profile (single VPS, Docker Compose)
+
+```mermaid
+flowchart TB
+  subgraph Clients
+    RA[Rider app / bot]
+    DA[Driver app / bot]
+  end
+  subgraph VPS["VPS (~2 GB RAM) - Docker Compose, private bridge network"]
+    CADDY[Caddy<br/>TLS, HTTP/2, only public ports 80/443]
+    subgraph APPC["app container (one image)"]
+      API[FastAPI API]
+      BG[Background loops in-process<br/>scheduler, matching, outbox dispatcher<br/>advisory-lock leader]
+    end
+    PG[(PostgreSQL + PostGIS<br/>not published)]
+    RD[(Redis - optional later<br/>compose profile)]
+  end
+  S3[(S3 backups<br/>nightly pg_dump)]
+  ROUTE[Hosted routing API<br/>optional, off by default]
+  UP[Uptime monitor<br/>external]
+  RA & DA --> CADDY --> API
+  API --> PG
+  BG --> PG
+  API -. optional .-> ROUTE
+  API -. only if enabled .-> RD
+  PG -- nightly --> S3
+  UP -.-> CADDY
+```
+
+What this removes relative to §1, and what replaces it:
+
+| Target component (§1) | On the VPS | Replacement |
+|---|---|---|
+| Kubernetes, Ingress NGINX, HPA/KEDA | Not deployed | Docker Compose, Caddy, `restart: unless-stopped` |
+| OSRM pod | Not deployed (needs GBs of RAM) | `HaversineOracle` (flagged `estimated`) or a hosted routing API; **Pool disabled unless routing is road-accurate** |
+| Kafka + outbox relay + consumers | Not deployed | Same Postgres **outbox**, drained by an in-process dispatcher into idempotent handlers |
+| Redis (GEO, cache, rate limits, pub/sub) | Not deployed initially | PostGIS KNN, in-memory cache, in-process rate limiter. Add a **separate Redis container** later if needed  |
+| Separate matching/location/tracking deployments | Not deployed | Background loops inside the `app` container; WebSocket gateway deferred (clients poll) |
+| OTel Collector, Prometheus, Loki, Tempo, Grafana | Not deployed | JSON logs with rotation, health checks, external uptime monitor |
+| Postgres primary + replicas, PgBouncer | Single Postgres | Small SQLAlchemy pool, nightly backups, restore drill |
+| Istio mTLS | Not deployed | Single host on a private Docker network; only Caddy is public |
+
+The domain model, aggregates, API contracts, outbox + idempotent consumers, optimistic locking on the Trip,
+and money handling are **identical** in both architectures. Only the infrastructure behind the ports changes
+(`TravelTimeOracle`, `EventPublisher`, `Cache`, `RateLimiter`, `DriverIndex`).
+
+---
+
+## 1. High-Level Architecture (target / kind state)
 
 ```mermaid
 flowchart TB
@@ -61,19 +115,19 @@ flowchart TB
   PROM & LOKI & TEMPO -.-> GRAF
 ```
 
-**Reading the diagram, the key decisions are:**
+**Reading the diagram (target/kind state), the key decisions are:**
 
 1. **Location ingest is a separate deployment.** It's 10–100× the request volume of
    everything else and its data is disposable. It writes to Redis (hot index) and Kafka
-   (history/analytics), and **never** blocks on Postgres.
+   (history/analytics), and **never** blocks on Postgres. *(On the VPS, pings go straight to PostGIS at small scale.)*
 2. **The API never publishes to Kafka directly.** It writes to an `outbox` table in the same
    transaction as the state change. A relay publishes. This prevents the "DB committed but
-   event lost" dual-write bug (doc 17).
+   event lost" dual-write bug (doc 17). *(On the VPS the same outbox is drained by an in-process dispatcher.)*
 3. **Matching is asynchronous.** `POST /rides` returns `202 Accepted` with the ride in
    `MATCHING`. The client gets the result over WebSocket (or polls). This decouples API
-   latency (< 200 ms) from match latency (< 2 s).
+   latency (< 200 ms) from match latency (< 2 s). *(On the VPS clients poll.)*
 4. **The routing engine is a dependency, not a library.** OSRM runs as its own pod with a
-   preprocessed OSM extract. Every ETA call is a network hop, so cache aggressively.
+   preprocessed OSM extract. Every ETA call is a network hop, so cache aggressively. *(OSRM is not on the VPS; see §1.1.)*
 
 ---
 
@@ -113,8 +167,9 @@ most of the benefit of modules:
    [`import-linter`](https://import-linter.readthedocs.io/) (a `layers` contract, §2.4).
    This is the boundary that matters most: `services/` stays pure and unit-testable.
 3. **Cross-feature rules (by convention, reviewed in PRs):**
-   - A feature's `repositories/*.py` only touches that feature's tables (use a Postgres
-     **schema per feature**: `rides.trips`, `pricing.fares`, ...).
+   - A feature's `repositories/*.py` only touches that feature's tables. Current migrations
+     use unqualified tables in `public`; any per-feature schemas require an approved,
+     data-preserving migration plan.
    - Feature A calls feature B only through B's `controller` functions, never B's repository or model.
    - Side effects across features go through events (in-process first, Kafka via the outbox later).
 
@@ -143,15 +198,17 @@ Dependency direction: `api → controller → (services, repositories, clients) 
 `services` may import only `schemas` and `utils`. The domain logic is framework-free, so it's
 unit-testable in milliseconds; this is the part that matters, and layers give it to you as well as modules do.
 
-### 2.4 Recommended repository structure
+### 2.4 Proposed future repository structure
 
 ```
 ride-share/
-├── .github/workflows/          # pr.yml, main.yml, deploy.yml
+├── .github/workflows/          # pr.yml, main.yml, deploy-vps.yml
 ├── deploy/
-│   ├── k8s/{base,overlays/{dev,staging,prod}}/
-│   ├── observability/          # prometheus rules, grafana dashboards (JSON), otel-collector
-│   └── local/                  # compose files for kafka, redis, osrm, grafana stack
+│   ├── vps/                    # PRODUCTION: docker-compose.prod.yml, Caddyfile, .env.prod.example, scripts/{deploy,rollback,backup,restore}.sh
+│   ├── helm-chart/             # kind / future cluster (doc 20 §2)
+│   ├── envs/kind/          # Helm values for the learning cluster
+│   ├── kind/               # start.sh, Kafka/Redis/OSRM manifests, observability, optional Istio/ArgoCD
+│   └── local/                  # dev compose extras: kafka, redis, osrm, grafana stack (profiles)
 ├── docs/{design,adr}/
 ├── contracts/{openapi,events}/
 ├── src/
@@ -162,8 +219,8 @@ ride-share/
 │   ├── repositories/
 │   ├── models/
 │   ├── schemas/
-│   ├── clients/                # osrm.py, redis.py, kafka.py, psp.py
-│   ├── workers/                # matching_worker.py, outbox_relay.py, consumers.py
+│   ├── clients/                # osrm.py, hosted_routing.py, redis.py, kafka.py, event_dispatcher.py, payments/ (behind ports)
+│   ├── workers/                # runner.py (advisory-lock loops), scheduler.py, matching_worker.py, outbox_dispatcher.py, consumers.py (Kafka, kind)
 │   ├── utils/
 │   └── alembic/                # existing; versions/ holds migrations
 ├── tests/
@@ -204,16 +261,20 @@ forbidden_modules = fastapi, sqlalchemy, redis, confluent_kafka, httpx, src.repo
 
 ### 2.5 "Scaling a monolith independently": one image, many deployments
 
-The same Docker image runs with different commands:
+The same Docker image runs with different commands. **In this proposed VPS profile, one `app` container would run the API
+plus the background loops** (`RUN_BACKGROUND_WORKERS=true`); on kind the rows below become
+separate Deployments. Each background loop takes a Postgres advisory lock, so the same code is safe
+in both layouts and can be split out without changes.
 
-| Deployment | Command | Scales on |
-|---|---|---|
-| `api` | `uvicorn src.app:app` | CPU / RPS |
-| `location-ingest` | `uvicorn src.app_location:app` | RPS |
-| `tracking-gateway` | `uvicorn src.app_tracking:app` | Connection count |
-| `matching-worker` | `python -m src.workers.matching_worker` | Kafka lag (KEDA) |
-| `outbox-relay` | `python -m src.workers.outbox_relay` | 1–2 replicas (leader-elected or SKIP LOCKED) |
-| `consumers` | `python -m src.workers.consumers --group pricing,payments,notifications` | Kafka lag |
+| Deployment | Command | Scales on | VPS | kind |
+|---|---|---|---|---|
+| `api` | `uvicorn src.app:app` | CPU / RPS | yes (1 worker, includes loops) | yes |
+| `location-ingest` | `uvicorn src.app_location:app` | RPS | no (part of `api`) | later |
+| `tracking-gateway` | `uvicorn src.app_tracking:app` | Connection count | no (polling) | yes (needs Redis) |
+| `scheduler` | `python -m src.workers.scheduler` | 1 (advisory lock) | in-process | yes |
+| `matching-worker` | `python -m src.workers.matching_worker` | Kafka lag (KEDA) or DB polling | in-process | yes |
+| `outbox-relay` / dispatcher | `python -m src.workers.outbox_dispatcher` | 1–2 replicas (leader-elected or SKIP LOCKED) | in-process (no Kafka) | yes (publishes to Kafka) |
+| `consumers` | `python -m src.workers.consumers --group pricing,payments,notifications` | Kafka lag | in-process handlers | yes |
 
 This gets you ~80% of microservices' operational benefits (independent scaling, failure
 isolation per workload) at ~10% of the cost. It's the most valuable trick in this doc.
@@ -221,6 +282,9 @@ isolation per workload) at ~10% of the cost. It's the most valuable trick in thi
 ---
 
 ## 3. Phase 2 — Microservices
+
+> **Scope note.** Service extraction is a *learning/future* path, exercised on kind if at all. The
+> $12 VPS deployment stays a single-container modular monolith (§1.1). Don't extract services to fit the VPS.
 
 ### 3.1 Target services
 
@@ -281,6 +345,11 @@ scaling, distributed tracing, data ownership) without drowning.
 
 ## 4. Sequence Diagrams
 
+> The diagrams show the **target (kind) architecture**. On the VPS profile read them with these
+> substitutions: *Kafka + Outbox relay* → the in-process outbox dispatcher; *Redis GEO / Redis surge* →
+> PostGIS KNN / surge 1.0; *OSRM* → the configured `TravelTimeOracle` (haversine unless road routing is
+> enabled); *WebSocket push* → client polling of `GET /api/v1/rides/{id}`. The steps and database transactions are otherwise the same.
+
 ### 4.1 Quote → request → solo match → driver accept
 
 ```mermaid
@@ -296,13 +365,13 @@ sequenceDiagram
   participant RD as Redis
   participant D as Driver app
 
-  R->>API: POST /v1/fare-quotes {pickup, dropoff}
+  R->>API: POST /api/v1/fare-quotes {pickup, dropoff}
   API->>OSRM: route(pickup, dropoff)
   API->>RD: GET surge:{h3cell}
   API->>PG: INSERT fare_quotes (expires_at = now + 3 min)
   API-->>R: 200 {quote_id, solo: ₹300, pool: ₹225}
 
-  R->>API: POST /v1/rides {quote_id, product: SOLO} + Idempotency-Key
+  R->>API: POST /api/v1/rides {quote_id, product: SOLO} + Idempotency-Key
   API->>PG: BEGIN; INSERT rides(REQUESTED→MATCHING); INSERT outbox(ride-requested); COMMIT
   API-->>R: 202 {ride_id, status: MATCHING}
   OR->>PG: SELECT ... FROM outbox FOR UPDATE SKIP LOCKED
@@ -313,7 +382,7 @@ sequenceDiagram
   M->>API: (internal) assign ride to driver X (proposed)
   API->>PG: BEGIN; INSERT trips; UPDATE rides SET trip_id, DRIVER_OFFERED; outbox(driver-offer); COMMIT
   K-->>D: offer via tracking gateway WS (15 s TTL)
-  D->>API: POST /v1/driver/offers/{id}/accept
+  D->>API: POST /api/v1/driver/offers/{id}/accept
   API->>PG: BEGIN; UPDATE rides → DRIVER_ASSIGNED (WHERE status = DRIVER_OFFERED); outbox(ride-accepted); COMMIT
   K-->>R: ride-accepted via WS (driver, vehicle, ETA)
 ```
@@ -335,7 +404,7 @@ sequenceDiagram
   participant D as Driver (on trip with A)
   participant A as Rider A
 
-  B->>API: POST /v1/rides {quote_id, product: POOL}
+  B->>API: POST /api/v1/rides {quote_id, product: POOL}
   API->>PG: ride B MATCHING + outbox
   API-->>B: 202
   K->>M: ride-requested (B), buffered into 3 s batch window
@@ -387,7 +456,7 @@ sequenceDiagram
   participant WS as Tracking gateway
   participant R as Rider app
 
-  D->>L: POST /v1/driver/locations [batch of pings]
+  D->>L: POST /api/v1/driver/locations [batch of pings]
   L->>L: validate (speed sanity, accuracy, monotonic timestamp)
   L->>RD: GEOADD drivers:available:{city} lng lat driver_id; HSET driver:{id} ...
   L->>K: produce driver-location-updated (key = driver_id), acks=1
@@ -410,7 +479,7 @@ sequenceDiagram
   participant PAY as Payments consumer
   participant PSP
 
-  D->>API: POST /v1/trips/{id}/stops/{stop}/complete (DROPOFF of A)
+  D->>API: POST /api/v1/trips/{id}/stops/{stop}/complete (DROPOFF of A)
   API->>API: ride A → COMPLETED; outbox(ride-completed)
   K->>P: ride-completed(A)
   P->>P: allocate fare over trip segments (pure)
@@ -430,9 +499,13 @@ sequenceDiagram
 | Initial architecture | Modular monolith | Microservices day 1 | Unknown boundaries, solo team. |
 | Ride vs. Trip | Separate aggregates | `SharedRide` special case | One code path for solo and pool. |
 | Request API | Async (202 + WS) | Sync wait for match | Decouples API SLO from matching SLO. |
-| Event publishing | Transactional outbox | Publish after commit | Dual-write bug. |
-| Hot driver index | Redis GEO (+ H3) | PostGIS only | 3k writes/s on a GiST index causes write amplification. PostGIS kept for route analysis. |
-| Routing | Self-hosted OSRM | Google Maps API | Cost, rate limits, learnability. Google is better quality in production. |
+| Event publishing | Transactional outbox | Publish after commit | Dual-write bug. Same outbox in every profile. |
+| Event transport | In-process dispatcher (VPS), Kafka (kind) | Kafka on the VPS | A broker adds operational and memory cost; a transactional outbox with retryable, idempotent handlers is sufficient at this scale. |
+| Hot driver index | PostGIS KNN (VPS); Redis GEO (+ H3) on kind, benchmarked | Redis GEO everywhere from day one | 3k writes/s on a GiST index is a scale problem; a $12 VPS never reaches it. Decide with the benchmark ADR. |
+| Redis on the VPS | Not deployed initially; separate container behind a compose profile if added | Redis inside the app container | Postgres/in-process equivalents suffice; isolation and restartability if it is needed. |
+| Routing | `TravelTimeOracle` port: haversine (VPS default), OSRM (dev/kind), hosted API (optional) | OSRM on the VPS | OSRM preprocessing/serving memory doesn't fit; Pool requires road-accurate routing. |
+| Deployment | Docker Compose on one VPS; Kubernetes only on local kind | Kubernetes on AWS | Budget and ops load; K8s is a learning goal, not a production requirement here. |
+| Background workers | In-process loops with advisory-lock leadership | Separate worker containers on the VPS | Saves RAM; identical code can be split into pods. |
 | Matching | Batched windows + insertion heuristic | Greedy first-fit | Better global outcomes; how production systems do it. |
 | Workflows | Hand-rolled saga + timers table | Temporal | Learn the mechanics first; adopt Temporal later as an ADR. |
 | Money | Integer paise | `float` / `Decimal` in DB | Exactness, simple sums. |
