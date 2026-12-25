@@ -2,7 +2,7 @@ from types import ModuleType
 
 from fastapi import FastAPI
 
-from src.api.rest.v1 import auth, user
+from src.api.rest.v1 import auth, driver, user
 
 
 API_PREFIX = "/api"
@@ -17,5 +17,5 @@ def _register(version_prefix: str, modules: list[ModuleType], app: FastAPI) -> F
 
 def register_v1_routes(app: FastAPI) -> FastAPI:
     """Register the version-one API routes."""
-    v1_modules: list[ModuleType] = [user, auth]
+    v1_modules: list[ModuleType] = [user, auth, driver]
     return _register("/v1", v1_modules, app)

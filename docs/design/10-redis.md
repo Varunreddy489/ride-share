@@ -1,6 +1,8 @@
-10-redis.md
-
 # 10 — Redis Design
+
+> **Scope (doc 21):** Redis is **not deployed on the $12 VPS initially** (PostGIS, in-memory cache and an
+> in-process rate limiter cover the need). If added, it is a **separate container** behind a compose
+> profile. It is used from day one on **minikube**. Adapters: `Cache`, `RateLimiter`, `DriverIndex`.
 
 > Covers prompt section 12.
 

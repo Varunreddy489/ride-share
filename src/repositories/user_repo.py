@@ -34,6 +34,13 @@ class UserRepository:
         result = await self.session.execute(select(User).where(User.id == user_id))
         return result.scalar_one_or_none()
 
+    async def get_user_by_id_for_update(self, user_id: uuid.UUID) -> User | None:
+        """Find and lock a user row for an atomic account transition."""
+        result = await self.session.execute(
+            select(User).where(User.id == user_id).with_for_update()
+        )
+        return result.scalar_one_or_none()
+
     async def get_user_by_email(self, email: str) -> User | None:
         """Find a user by email or return None."""
         result = await self.session.execute(select(User).where(User.email == email))
