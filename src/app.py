@@ -17,7 +17,7 @@ class AppFactory:
 
     def __init__(self) -> None:
         """Create the application and register its handlers and routes."""
-        self.app = FastAPI(title="RideShare", openapi_url=None, lifespan=self.lifespan)
+        self.app = FastAPI(title="RideShare", lifespan=self.lifespan)
         register_error_handlers(self.app)
         self.register_routes()
 

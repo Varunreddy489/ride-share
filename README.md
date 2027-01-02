@@ -123,6 +123,19 @@ them; do not use the revised `rev1` downgrade against those databases.
 
 With the default Compose mapping, check the app with `curl http://localhost:8000/health`.
 
+## Functional tests
+
+Run the registration and login tests against an already migrated PostgreSQL database:
+
+```bash
+poetry run python -m unittest discover -s tests -p 'test_*functional.py' -v
+```
+
+The tests use the configured `PG_*` and `DB_*` settings, exercise the API in-process
+and roll back their database transactions. A dedicated test database is recommended.
+They generate temporary signing keys and do not require the API container to run.
+Failed HTTP assertions include the API's error response.
+
 ## Authentication
 
 Login returns an ES256-signed access JWT (15 minutes) and a signed refresh JWT
