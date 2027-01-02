@@ -23,6 +23,11 @@ class UserController:
         if not payload.role:
             payload.role = UserRole.USER
 
+        if payload.role != UserRole.USER:
+            raise Exception(
+                "Only users with role 'USER' can be created through this endpoint."
+            )
+
         updated_payload = payload.model_copy(update={"password_hash": hashed_password})
 
         user = await self.user_repo.create_user(User(**updated_payload.model_dump()))

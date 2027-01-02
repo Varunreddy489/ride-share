@@ -1,5 +1,9 @@
 # 09 — Event-Driven Architecture (Kafka)
 
+> **Scope (doc 21):** Kafka runs on **minikube/dev only**. On the $12 VPS the same outbox is drained by an
+> in-process dispatcher into the same idempotent handlers (doc 19 Phase 9). Everything here about
+> envelopes, idempotency, retries and DLQs still applies; topics/partitions apply to the Kafka transport.
+
 > Covers prompt section 11.
 
 ---
